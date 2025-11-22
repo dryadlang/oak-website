@@ -577,7 +577,7 @@ native_write_file(path, data);
 - **Retorno**: `null`
 - **Exemplo**:
 ```dryad
-let config = "port=8080\nhost=oak.dryadlang.org";
+let config = "port=8080\nhost=localhost";
 native_write_file("server.conf", config);
 ```
 
@@ -1065,7 +1065,7 @@ native_xml_encode(object);
 let config = {
     "servidor": {
         "porta": 8080,
-        "host": "oak.dryadlang.org"
+        "host": "localhost"
     }
 };
 let xml = native_xml_encode(config);
