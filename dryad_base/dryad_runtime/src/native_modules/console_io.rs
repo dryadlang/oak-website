@@ -29,7 +29,7 @@ pub fn register_console_io_functions(functions: &mut std::collections::HashMap<S
     functions.insert("native_flush".to_string(), native_flush);
     
     // Adicionar aliases convenientes
-    functions.insert("print".to_string(), native_print);
+    functions.insert("print".to_string(), native_println);  // print com quebra de linha
     functions.insert("println".to_string(), native_println);
     functions.insert("input".to_string(), native_input);
 }

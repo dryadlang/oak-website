@@ -1,5 +1,4 @@
 [workspace]
-resolver = "2"
 members = [
     "dryad_errors",
     "dryad_lexer", 
@@ -10,8 +9,19 @@ members = [
     "oak",
 ]
 
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Dryad Team"]
+license = "MIT"
+
 [workspace.dependencies]
-dryad_errors = { path = "./dryad_errors" }
-dryad_lexer = { path = "./dryad_lexer" }
-dryad_parser = { path = "./dryad_parser" }
-dryad_runtime = { path = "./dryad_runtime" }
+dryad_errors = { path = "dryad_errors" }
+dryad_lexer = { path = "dryad_lexer" }
+dryad_parser = { path = "dryad_parser" }
+dryad_runtime = { path = "dryad_runtime" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

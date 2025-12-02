@@ -1,6 +1,6 @@
 // crates/dryad_lexer/src/lexer.rs
 use dryad_errors::{DryadError, SourceLocation};
-use crate::token::Token;
+use crate::token::{Token, TokenWithLocation};
 use std::path::PathBuf;
 
 #[derive(Debug)]
@@ -48,13 +48,17 @@ impl Lexer {
         ).with_source_line(source_line.unwrap_or_default())
     }
 
-    pub fn next_token(&mut self) -> Result<Token, DryadError> {
+    pub fn next_token(&mut self) -> Result<TokenWithLocation, DryadError> {
         self.skip_whitespace();
 
         if self.is_at_end() {
-            return Ok(Token::Eof);
+            return Ok(TokenWithLocation {
+                token: Token::Eof,
+                location: self.current_location(),
+            });
         }
 
+        let start_location = self.current_location();
         let ch = self.advance();
         
         match ch {
@@ -72,34 +76,34 @@ impl Lexer {
             '+' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("+=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("+=".to_string()), location: start_location })
                 } else if self.peek() == '+' {
                     self.advance();
-                    Ok(Token::Operator("++".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("++".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("+".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("+".to_string()), location: start_location })
                 }
             },
             '-' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("-=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("-=".to_string()), location: start_location })
                 } else if self.peek() == '-' {
                     self.advance();
-                    Ok(Token::Operator("--".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("--".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("-".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("-".to_string()), location: start_location })
                 }
             },
             '*' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("*=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("*=".to_string()), location: start_location })
                 } else if self.peek() == '*' {
                     self.advance();
-                    Ok(Token::Operator("**".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("**".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("*".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("*".to_string()), location: start_location })
                 }
             },
             '/' => {
@@ -109,100 +113,100 @@ impl Lexer {
                     self.block_comment()
                 } else if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("/=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("/=".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("/".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("/".to_string()), location: start_location })
                 }
             },
             '=' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("==".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("==".to_string()), location: start_location })
                 } else if self.peek() == '>' {
                     self.advance();
-                    Ok(Token::Arrow)
+                    Ok(TokenWithLocation { token: Token::Arrow, location: start_location })
                 } else {
-                    Ok(Token::Symbol('='))
+                    Ok(TokenWithLocation { token: Token::Symbol('='), location: start_location })
                 }
             },
             '!' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("!=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("!=".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("!".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("!".to_string()), location: start_location })
                 }
             },
             '<' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator("<=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("<=".to_string()), location: start_location })
                 } else if self.peek() == '<' {
                     self.advance();
                     // Verifica se é <<< (symmetric left shift)
                     if self.peek() == '<' {
                         self.advance();
-                        Ok(Token::Operator("<<<".to_string()))
+                        Ok(TokenWithLocation { token: Token::Operator("<<<".to_string()), location: start_location })
                     } else {
-                        Ok(Token::Operator("<<".to_string()))
+                        Ok(TokenWithLocation { token: Token::Operator("<<".to_string()), location: start_location })
                     }
                 } else {
-                    Ok(Token::Operator("<".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("<".to_string()), location: start_location })
                 }
             },
             '>' => {
                 if self.peek() == '=' {
                     self.advance();
-                    Ok(Token::Operator(">=".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator(">=".to_string()), location: start_location })
                 } else if self.peek() == '>' {
                     self.advance();
                     // Verifica se é >>> (symmetric right shift)
                     if self.peek() == '>' {
                         self.advance();
-                        Ok(Token::Operator(">>>".to_string()))
+                        Ok(TokenWithLocation { token: Token::Operator(">>>".to_string()), location: start_location })
                     } else {
-                        Ok(Token::Operator(">>".to_string()))
+                        Ok(TokenWithLocation { token: Token::Operator(">>".to_string()), location: start_location })
                     }
                 } else {
-                    Ok(Token::Operator(">".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator(">".to_string()), location: start_location })
                 }
             },
             '&' => {
                 if self.peek() == '&' {
                     self.advance();
-                    Ok(Token::Operator("&&".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("&&".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("&".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("&".to_string()), location: start_location })
                 }
             },
             '|' => {
                 if self.peek() == '|' {
                     self.advance();
-                    Ok(Token::Operator("||".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("||".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("|".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("|".to_string()), location: start_location })
                 }
             },
             '%' => {
                 if self.peek() == '%' {
                     self.advance();
-                    Ok(Token::Operator("%%".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("%%".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("%".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("%".to_string()), location: start_location })
                 }
             },
             '^' => {
                 if self.peek() == '^' {
                     self.advance();
-                    Ok(Token::Operator("^^".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("^^".to_string()), location: start_location })
                 } else {
-                    Ok(Token::Operator("^".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("^".to_string()), location: start_location })
                 }
             },
             '#' => {
                 if self.peek() == '#' {
                     self.advance();
-                    Ok(Token::Operator("##".to_string()))
+                    Ok(TokenWithLocation { token: Token::Operator("##".to_string()), location: start_location })
                 } else if self.peek() == '<' {
                     // Diretiva nativa: #<module_name>
                     self.native_directive()
@@ -213,10 +217,10 @@ impl Lexer {
             
             // Ponto - só pode ser símbolo quando encontrado isoladamente
             // Números com ponto decimal são processados na função number()
-            '.' => Ok(Token::Symbol('.')),
+            '.' => Ok(TokenWithLocation { token: Token::Symbol('.'), location: start_location }),
             
             // Símbolos simples
-            '(' | ')' | '{' | '}' | '[' | ']' | ';' | ',' | ':' => Ok(Token::Symbol(ch)),
+            '(' | ')' | '{' | '}' | '[' | ']' | ';' | ',' | ':' => Ok(TokenWithLocation { token: Token::Symbol(ch), location: start_location }),
             
             _ => {
                 let location = self.current_location();
@@ -269,7 +273,7 @@ impl Lexer {
         }
     }
 
-    fn number(&mut self) -> Result<Token, DryadError> {
+    fn number(&mut self) -> Result<TokenWithLocation, DryadError> {
         let start = self.position - 1;
         
         // Verifica se é um literal de base especial (0b, 0o, 0x)
@@ -296,13 +300,14 @@ impl Lexer {
         }
 
         let text: String = self.source[start..self.position].iter().collect();
+        let location = self.current_location();
         match text.parse::<f64>() {
-            Ok(value) => Ok(Token::Number(value)),
+            Ok(value) => Ok(TokenWithLocation { token: Token::Number(value), location }),
             Err(_) => Err(DryadError::new(1004, &format!("Formato de número inválido: '{}'", text))),
         }
     }
 
-    fn string(&mut self, delimiter: char) -> Result<Token, DryadError> {
+    fn string(&mut self, delimiter: char) -> Result<TokenWithLocation, DryadError> {
         let mut value = String::new();
         
         while !self.is_at_end() && self.peek() != delimiter {
@@ -381,10 +386,11 @@ impl Lexer {
 
         // Consome a aspas de fechamento
         self.advance();
-        Ok(Token::String(value))
+        let location = self.current_location();
+        Ok(TokenWithLocation { token: Token::String(value), location })
     }
 
-    fn identifier(&mut self) -> Result<Token, DryadError> {
+    fn identifier(&mut self) -> Result<TokenWithLocation, DryadError> {
         let start = self.position - 1;
         
         while !self.is_at_end() && (self.peek().is_alphanumeric() || self.peek() == '_') {
@@ -392,22 +398,23 @@ impl Lexer {
         }
 
         let text: String = self.source[start..self.position].iter().collect();
+        let location = self.current_location();
         
         // Verifica se é uma palavra-chave
         let token = match text.as_str() {
-            "let" | "const" | "if" | "else" | "function" | "class" | "return" | "for" | "while" | "do" | "break" | "continue" | "import" | "export" | "use" | "try" | "catch" | "finally" | "throw" | "in" | "this" | "super" | "static" | "public" | "private" | "protected" | "extends" | "async" | "await" | "thread" | "mutex" => {
-                Token::Keyword(text)
+            "let" | "const" | "if" | "else" | "function" | "class" | "return" | "for" | "while" | "do" | "break" | "continue" | "import" | "export" | "use" | "try" | "catch" | "finally" | "throw" | "in" | "this" | "super" | "static" | "public" | "private" | "protected" | "extends" | "async" | "await" | "thread" | "mutex" | "as" | "from" => {
+                TokenWithLocation { token: Token::Keyword(text), location }
             },
-            "true" => Token::Boolean(true),
-            "false" => Token::Boolean(false),
-            "null" => Token::Literal("null".to_string()),
-            _ => Token::Identifier(text),
+            "true" => TokenWithLocation { token: Token::Boolean(true), location },
+            "false" => TokenWithLocation { token: Token::Boolean(false), location },
+            "null" => TokenWithLocation { token: Token::Literal("null".to_string()), location },
+            _ => TokenWithLocation { token: Token::Identifier(text), location },
         };
 
         Ok(token)
     }
 
-    fn line_comment(&mut self) -> Result<Token, DryadError> {
+    fn line_comment(&mut self) -> Result<TokenWithLocation, DryadError> {
         // Consome o segundo '/'
         self.advance();
         
@@ -420,7 +427,7 @@ impl Lexer {
         self.next_token()
     }
 
-    fn block_comment(&mut self) -> Result<Token, DryadError> {
+    fn block_comment(&mut self) -> Result<TokenWithLocation, DryadError> {
         // Consome o '*'
         self.advance();
         
@@ -444,7 +451,7 @@ impl Lexer {
         }
     }
 
-    fn binary_number(&mut self) -> Result<Token, DryadError> {
+    fn binary_number(&mut self) -> Result<TokenWithLocation, DryadError> {
         // Consome o 'b'
         self.advance();
         
@@ -470,13 +477,14 @@ impl Lexer {
         let binary_text: String = self.source[start..self.position].iter().collect();
         
         // Converte binário para decimal
+        let location = self.current_location();
         match u64::from_str_radix(&binary_text, 2) {
-            Ok(value) => Ok(Token::Number(value as f64)),
+            Ok(value) => Ok(TokenWithLocation { token: Token::Number(value as f64), location }),
             Err(_) => Err(DryadError::new(1004, &format!("Número binário inválido: '0b{}'", binary_text))),
         }
     }
 
-    fn octal_number(&mut self) -> Result<Token, DryadError> {
+    fn octal_number(&mut self) -> Result<TokenWithLocation, DryadError> {
         // Consome o 'o'
         self.advance();
         
@@ -502,13 +510,14 @@ impl Lexer {
         let octal_text: String = self.source[start..self.position].iter().collect();
         
         // Converte octal para decimal
+        let location = self.current_location();
         match u64::from_str_radix(&octal_text, 8) {
-            Ok(value) => Ok(Token::Number(value as f64)),
+            Ok(value) => Ok(TokenWithLocation { token: Token::Number(value as f64), location }),
             Err(_) => Err(DryadError::new(1004, &format!("Número octal inválido: '0o{}'", octal_text))),
         }
     }
 
-    fn hexadecimal_number(&mut self) -> Result<Token, DryadError> {
+    fn hexadecimal_number(&mut self) -> Result<TokenWithLocation, DryadError> {
         // Consome o 'x'
         self.advance();
         
@@ -539,13 +548,15 @@ impl Lexer {
         let hex_text: String = self.source[start..self.position].iter().collect();
         
         // Converte hexadecimal para decimal
+        let location = self.current_location();
         match u64::from_str_radix(&hex_text, 16) {
-            Ok(value) => Ok(Token::Number(value as f64)),
+            Ok(value) => Ok(TokenWithLocation { token: Token::Number(value as f64), location }),
             Err(_) => Err(DryadError::new(1004, &format!("Número hexadecimal inválido: '0x{}'", hex_text))),
         }
     }
 
-    fn native_directive(&mut self) -> Result<Token, DryadError> {
+    fn native_directive(&mut self) -> Result<TokenWithLocation, DryadError> {
+        let start_location = self.current_location();
         // Já verificamos que o próximo char é '<'
         self.advance(); // consome '<'
         
@@ -570,6 +581,6 @@ impl Lexer {
             return Err(DryadError::new(1006, "Nome do módulo nativo não pode estar vazio"));
         }
         
-        Ok(Token::NativeDirective(module_name))
+        Ok(TokenWithLocation { token: Token::NativeDirective(module_name), location: start_location })
     }
 }

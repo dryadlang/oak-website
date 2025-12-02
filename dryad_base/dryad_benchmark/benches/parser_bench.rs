@@ -1,16 +1,17 @@
 // crates/dryad_benchmark/benches/parser_bench.rs
 use criterion::{criterion_group, criterion_main, Criterion, BenchmarkId};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 use dryad_parser::Parser;
-use dryad_benchmark::test_cases::get_parser_test_cases;
+use dryad_benchmark::test_cases::get_all_test_cases;
+use dryad_benchmark::test_cases::TestCategory;
 
-fn tokenize_code(code: &str) -> Result<Vec<Token>, Box<dyn std::error::Error>> {
+fn tokenize_code(code: &str) -> Result<Vec<TokenWithLocation>, Box<dyn std::error::Error>> {
     let mut lexer = Lexer::new(code);
     let mut tokens = Vec::new();
     
     loop {
         let token = lexer.next_token()?;
-        let is_eof = matches!(token, Token::Eof);
+        let is_eof = matches!(token.token, Token::Eof);
         tokens.push(token);
         if is_eof {
             break;
@@ -21,7 +22,8 @@ fn tokenize_code(code: &str) -> Result<Vec<Token>, Box<dyn std::error::Error>> {
 }
 
 fn parser_benchmarks(c: &mut Criterion) {
-    let test_cases = get_parser_test_cases();
+    let all_cases = get_all_test_cases();
+    let test_cases = all_cases.get(&TestCategory::Parser).unwrap_or(&vec![]);
     
     let mut group = c.benchmark_group("parser");
     

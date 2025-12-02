@@ -1,6 +1,6 @@
 // crates/dryad_parser/tests/comparison_tests.rs
 use dryad_parser::{Parser, Program, Stmt, Expr, Literal};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 use dryad_errors::DryadError;
 
 fn parse_program(source: &str) -> Result<Program, DryadError> {
@@ -8,12 +8,9 @@ fn parse_program(source: &str) -> Result<Program, DryadError> {
     let mut tokens = Vec::new();
     
     loop {
-        let token = lexer.next_token()?;
-        if matches!(token, Token::Eof) {
-            tokens.push(token);
-            break;
-        }
-        tokens.push(token);
+        let tok = lexer.next_token()?;
+        if let Token::Eof = tok.token { tokens.push(tok); break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -29,11 +26,11 @@ mod comparison_tests {
         let program = parse_program("let igual = 5 == 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "igual");
             assert_eq!(op, "==");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -44,11 +41,11 @@ mod comparison_tests {
         let program = parse_program("let diferente = 5 != 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "diferente");
             assert_eq!(op, "!=");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -59,11 +56,11 @@ mod comparison_tests {
         let program = parse_program("let menor = 5 < 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "menor");
             assert_eq!(op, "<");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -74,11 +71,11 @@ mod comparison_tests {
         let program = parse_program("let maior = 5 > 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "maior");
             assert_eq!(op, ">");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -89,11 +86,11 @@ mod comparison_tests {
         let program = parse_program("let menorIgual = 5 <= 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "menorIgual");
             assert_eq!(op, "<=");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -104,11 +101,11 @@ mod comparison_tests {
         let program = parse_program("let maiorIgual = 5 >= 10;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "maiorIgual");
             assert_eq!(op, ">=");
-            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0))));
-            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0))));
+            assert!(matches!(**left, Expr::Literal(Literal::Number(5.0), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Number(10.0), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -124,25 +121,25 @@ mod comparison_tests {
         assert_eq!(program.statements.len(), 3);
 
         // Verifica primeira declaração
-        if let Stmt::VarDeclaration(name, Some(Expr::Literal(Literal::Number(5.0)))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Literal(Literal::Number(5.0), _)), _) = &program.statements[0] {
             assert_eq!(name, "x");
         } else {
             panic!("Esperado VarDeclaration x = 5");
         }
 
         // Verifica segunda declaração  
-        if let Stmt::VarDeclaration(name, Some(Expr::Literal(Literal::Number(10.0)))) = &program.statements[1] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Literal(Literal::Number(10.0), _)), _) = &program.statements[1] {
             assert_eq!(name, "y");
         } else {
             panic!("Esperado VarDeclaration y = 10");
         }
 
         // Verifica comparação
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[2] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[2] {
             assert_eq!(name, "resultado");
             assert_eq!(op, "<");
-            assert!(matches!(**left, Expr::Variable(ref var_name) if var_name == "x"));
-            assert!(matches!(**right, Expr::Variable(ref var_name) if var_name == "y"));
+            assert!(matches!(**left, Expr::Variable(ref var_name, _) if var_name == "x"));
+            assert!(matches!(**right, Expr::Variable(ref var_name, _) if var_name == "y"));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -153,11 +150,11 @@ mod comparison_tests {
         let program = parse_program("let igual = \"hello\" == \"world\";").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "igual");
             assert_eq!(op, "==");
-            assert!(matches!(**left, Expr::Literal(Literal::String(ref s)) if s == "hello"));
-            assert!(matches!(**right, Expr::Literal(Literal::String(ref s)) if s == "world"));
+            assert!(matches!(**left, Expr::Literal(Literal::String(ref s), _) if s == "hello"));
+            assert!(matches!(**right, Expr::Literal(Literal::String(ref s), _) if s == "world"));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -168,11 +165,11 @@ mod comparison_tests {
         let program = parse_program("let igual = true == false;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "igual");
             assert_eq!(op, "==");
-            assert!(matches!(**left, Expr::Literal(Literal::Bool(true))));
-            assert!(matches!(**right, Expr::Literal(Literal::Bool(false))));
+            assert!(matches!(**left, Expr::Literal(Literal::Bool(true), _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Bool(false), _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -183,11 +180,11 @@ mod comparison_tests {
         let program = parse_program("let igual = null == null;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "igual");
             assert_eq!(op, "==");
-            assert!(matches!(**left, Expr::Literal(Literal::Null)));
-            assert!(matches!(**right, Expr::Literal(Literal::Null)));
+            assert!(matches!(**left, Expr::Literal(Literal::Null, _)));
+            assert!(matches!(**right, Expr::Literal(Literal::Null, _)));
         } else {
             panic!("Esperado VarDeclaration com Binary expression");
         }
@@ -198,24 +195,24 @@ mod comparison_tests {
         let program = parse_program("let resultado = 1 < 2 && 2 < 3;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right))) = &program.statements[0] {
+        if let Stmt::VarDeclaration(name, Some(Expr::Binary(left, op, right, _)), _) = &program.statements[0] {
             assert_eq!(name, "resultado");
             assert_eq!(op, "&&");
             
             // Left side should be 1 < 2
-            if let Expr::Binary(left_left, left_op, left_right) = &**left {
+            if let Expr::Binary(left_left, left_op, left_right, _) = &**left {
                 assert_eq!(left_op, "<");
-                assert!(matches!(**left_left, Expr::Literal(Literal::Number(1.0))));
-                assert!(matches!(**left_right, Expr::Literal(Literal::Number(2.0))));
+                assert!(matches!(**left_left, Expr::Literal(Literal::Number(1.0), _)));
+                assert!(matches!(**left_right, Expr::Literal(Literal::Number(2.0), _)));
             } else {
                 panic!("Esperado Binary expression no lado esquerdo");
             }
 
             // Right side should be 2 < 3
-            if let Expr::Binary(right_left, right_op, right_right) = &**right {
+            if let Expr::Binary(right_left, right_op, right_right, _) = &**right {
                 assert_eq!(right_op, "<");
-                assert!(matches!(**right_left, Expr::Literal(Literal::Number(2.0))));
-                assert!(matches!(**right_right, Expr::Literal(Literal::Number(3.0))));
+                assert!(matches!(**right_left, Expr::Literal(Literal::Number(2.0), _)));
+                assert!(matches!(**right_right, Expr::Literal(Literal::Number(3.0), _)));
             } else {
                 panic!("Esperado Binary expression no lado direito");
             }

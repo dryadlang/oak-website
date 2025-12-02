@@ -1,5 +1,5 @@
 // crates/dryad_lexer/tests/advanced_math_operators_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 #[cfg(test)]
 mod advanced_math_operators_tests {
@@ -10,7 +10,7 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("%");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("%".to_string()));
+        assert_eq!(token.token, Token::Operator("%".to_string()));
     }
 
     #[test]
@@ -18,7 +18,7 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("**");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("**".to_string()));
+        assert_eq!(token.token, Token::Operator("**".to_string()));
     }
 
     #[test]
@@ -26,7 +26,7 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("^^");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("^^".to_string()));
+        assert_eq!(token.token, Token::Operator("^^".to_string()));
     }
 
     #[test]
@@ -34,7 +34,7 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("%%");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("%%".to_string()));
+        assert_eq!(token.token, Token::Operator("%%".to_string()));
     }
 
     #[test]
@@ -42,7 +42,7 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("##");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("##".to_string()));
+        assert_eq!(token.token, Token::Operator("##".to_string()));
     }
 
     #[test]
@@ -51,10 +51,10 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("* **");
         
         let token1 = lexer.next_token().unwrap();
-        assert_eq!(token1, Token::Operator("*".to_string()));
+        assert_eq!(token1.token, Token::Operator("*".to_string()));
         
         let token2 = lexer.next_token().unwrap(); // espaço é ignorado
-        assert_eq!(token2, Token::Operator("**".to_string()));
+        assert_eq!(token2.token, Token::Operator("**".to_string()));
     }
 
     #[test]
@@ -63,10 +63,10 @@ mod advanced_math_operators_tests {
         let mut lexer = Lexer::new("% %%");
         
         let token1 = lexer.next_token().unwrap();
-        assert_eq!(token1, Token::Operator("%".to_string()));
+        assert_eq!(token1.token, Token::Operator("%".to_string()));
         
         let token2 = lexer.next_token().unwrap(); // espaço é ignorado
-        assert_eq!(token2, Token::Operator("%%".to_string()));
+        assert_eq!(token2.token, Token::Operator("%%".to_string()));
     }
 
     #[test]
@@ -85,10 +85,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if matches!(op.as_str(), "%" | "**" | "^^" | "%%" | "##") {
                     operators.push(op);
                 }
@@ -111,10 +111,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if matches!(op.as_str(), "%" | "**" | "^^" | "%%" | "##") {
                     operator_count += 1;
                 }
@@ -132,10 +132,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if matches!(op.as_str(), "%" | "**" | "^^") {
                     found_operators.push(op);
                 }
@@ -156,10 +156,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 match op.as_str() {
                     "**" | "^^" | "%%" | "##" | "%" => advanced_ops += 1,
                     _ => {}
@@ -179,7 +179,7 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
             tokens.push(token);
@@ -190,7 +190,7 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         // Verifica se não há nenhum operador de divisão dupla
         for token in &tokens {
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = &token.token {
                 assert_ne!(op, "//", "Não deveria encontrar operador de divisão dupla");
             }
         }
@@ -205,10 +205,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if op == "##" {
                     found_hash_power = true;
                     break;
@@ -228,10 +228,10 @@ let potenciaBase10 = 10 ## 3; // 1000
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if matches!(op.as_str(), "^" | "^^") {
                     operators.push(op);
                 }

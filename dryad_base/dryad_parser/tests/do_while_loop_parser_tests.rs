@@ -1,15 +1,14 @@
 use dryad_parser::{Parser, ast::{Stmt, Expr, Literal}};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_tokens(input: &str) -> dryad_parser::ast::Program {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -21,23 +20,24 @@ fn test_parse_simple_do_while_statement() {
     let input = r#"
     do {
         i = i + 1;
-    } while i < 5;
+    } while (i < 5);
     "#;
     
     let program = parse_tokens(input);
-    assert_eq!(program.statements.len(), 1);
+        assert_eq!(program.statements.len(), 1);
+        assert!(matches!(program.statements[0], Stmt::DoWhile(..)));
     
     match &program.statements[0] {
-        Stmt::DoWhile(body, condition) => {
+        Stmt::DoWhile(body, condition, _) => {
             // Verifica o corpo é um bloco
-            assert!(matches!(**body, Stmt::Block(_)));
+            assert!(matches!(**body, Stmt::Block(..)));
             
             // Verifica a condição: i < 5
             match condition {
-                Expr::Binary(left, op, right) => {
-                    assert!(matches!(**left, Expr::Variable(_)));
+                Expr::Binary(left, op, right, _) => {
+                    assert!(matches!(**left, Expr::Variable(_, _)));
                     assert_eq!(op, "<");
-                    assert!(matches!(**right, Expr::Literal(Literal::Number(5.0))));
+                    assert!(matches!(**right, Expr::Literal(Literal::Number(5.0), _)));
                 }
                 _ => panic!("Condição deveria ser uma expressão binária"),
             }
@@ -51,17 +51,18 @@ fn test_parse_do_while_with_complex_condition() {
     let input = r#"
     do {
         x = x - 1;
-    } while x > 0 && y < 10;
+    } while (x > 0 && y < 10);
     "#;
     
     let program = parse_tokens(input);
-    assert_eq!(program.statements.len(), 1);
+            assert_eq!(program.statements.len(), 1);
+        assert!(matches!(program.statements[0], Stmt::DoWhile(..)));
     
     match &program.statements[0] {
-        Stmt::DoWhile(_, condition) => {
+        Stmt::DoWhile(_, condition, _) => {
             // Condição complexa: x > 0 && y < 10
             match condition {
-                Expr::Binary(_, op, _) => {
+                Expr::Binary(_, op, _, _) => {
                     assert_eq!(op, "&&");
                 }
                 _ => panic!("Condição deveria ser uma expressão binária"),
@@ -78,16 +79,16 @@ fn test_parse_do_while_with_multiple_statements() {
         result = counter;
         counter = counter + 1;
         let temp = counter;
-    } while counter < 3;
+    } while (counter < 3);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(body, _) => {
+        Stmt::DoWhile(body, _, _) => {
             match **body {
-                Stmt::Block(ref statements) => {
+                Stmt::Block(ref statements, _) => {
                     assert_eq!(statements.len(), 3); // result assignment, counter assignment, declaration
                 }
                 _ => panic!("Corpo deveria ser um bloco"),
@@ -103,20 +104,20 @@ fn test_parse_nested_do_while_statements() {
     do {
         do {
             result = result + 1;
-        } while inner < 3;
-    } while outer < 2;
+        } while (inner < 3);
+    } while (outer < 2);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(outer_body, _) => {
+        Stmt::DoWhile(outer_body, _, _) => {
             match **outer_body {
-                Stmt::Block(ref statements) => {
+                Stmt::Block(ref statements, _) => {
                     assert_eq!(statements.len(), 1);
                     // O primeiro statement deve ser outro do-while
-                    assert!(matches!(statements[0], Stmt::DoWhile(_, _)));
+                    assert!(matches!(statements[0], Stmt::DoWhile(..)));
                 }
                 _ => panic!("Corpo deveria ser um bloco"),
             }
@@ -132,19 +133,19 @@ fn test_parse_do_while_with_if_inside() {
         if condition {
             break;
         }
-    } while running;
+    } while (running);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(body, _) => {
+        Stmt::DoWhile(body, _, _) => {
             match **body {
-                Stmt::Block(ref statements) => {
+                Stmt::Block(ref statements, _) => {
                     assert_eq!(statements.len(), 1);
                     // Deve conter um if statement
-                    assert!(matches!(statements[0], Stmt::If(_, _)));
+                    assert!(matches!(statements[0], Stmt::If(_, _, _)));
                 }
                 _ => panic!("Corpo deveria ser um bloco"),
             }
@@ -158,17 +159,17 @@ fn test_parse_do_while_with_single_statement_block() {
     let input = r#"
     do {
         counter = counter + 1;
-    } while active;
+    } while (active);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(body, condition) => {
+        Stmt::DoWhile(body, condition, _) => {
             // Condição simples: active
             match condition {
-                Expr::Variable(name) => {
+                Expr::Variable(name, _) => {
                     assert_eq!(name, "active");
                 }
                 _ => panic!("Condição deveria ser uma variável"),
@@ -176,9 +177,9 @@ fn test_parse_do_while_with_single_statement_block() {
             
             // Corpo com um statement
             match **body {
-                Stmt::Block(ref statements) => {
+                Stmt::Block(ref statements, _) => {
                     assert_eq!(statements.len(), 1);
-                    assert!(matches!(statements[0], Stmt::Assignment(_, _)));
+                    assert!(matches!(statements[0], Stmt::Assignment(..)));
                 }
                 _ => panic!("Corpo deveria ser um bloco"),
             }
@@ -200,10 +201,9 @@ fn test_parse_do_while_without_braces_error() {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -218,16 +218,16 @@ fn test_parse_do_while_boolean_conditions() {
     let input = r#"
     do {
         break;
-    } while true;
+    } while (true);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(_, condition) => {
+        Stmt::DoWhile(_, condition, _) => {
             match condition {
-                Expr::Literal(Literal::Bool(true)) => {
+                Expr::Literal(Literal::Bool(true), _) => {
                     // Correto
                 }
                 _ => panic!("Condição deveria ser true literal"),
@@ -242,16 +242,16 @@ fn test_parse_do_while_variable_condition() {
     let input = r#"
     do {
         result = result + 1;
-    } while running;
+    } while (running);
     "#;
     
     let program = parse_tokens(input);
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::DoWhile(_, condition) => {
+        Stmt::DoWhile(_, condition, _) => {
             match condition {
-                Expr::Variable(name) => {
+                Expr::Variable(name, _) => {
                     assert_eq!(name, "running");
                 }
                 _ => panic!("Condição deveria ser uma variável"),
@@ -268,7 +268,7 @@ fn test_exact_syntax_md_example() {
     do {
         result = i;
         i = i + 1;
-    } while i < 5;
+    } while (i < 5);
     "#;
     
     let program = parse_tokens(input);
@@ -276,10 +276,10 @@ fn test_exact_syntax_md_example() {
     
     // Primeiro statement: let i = 0;
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "i");
             match expr {
-                Expr::Literal(Literal::Number(0.0)) => {
+                Expr::Literal(Literal::Number(0.0), _) => {
                     // Correto
                 }
                 _ => panic!("Valor inicial deveria ser 0"),
@@ -290,20 +290,20 @@ fn test_exact_syntax_md_example() {
     
     // Segundo statement: do-while loop
     match &program.statements[1] {
-        Stmt::DoWhile(body, condition) => {
+        Stmt::DoWhile(body, condition, _) => {
             // Condição: i < 5
             match condition {
-                Expr::Binary(left, op, right) => {
-                    assert!(matches!(**left, Expr::Variable(_)));
+                Expr::Binary(left, op, right, _) => {
+                    assert!(matches!(**left, Expr::Variable(_, _)));
                     assert_eq!(op, "<");
-                    assert!(matches!(**right, Expr::Literal(Literal::Number(5.0))));
+                    assert!(matches!(**right, Expr::Literal(Literal::Number(5.0), _)));
                 }
                 _ => panic!("Condição deveria ser i < 5"),
             }
             
             // Corpo: { result = i; i = i + 1; }
             match **body {
-                Stmt::Block(ref statements) => {
+                Stmt::Block(ref statements, _) => {
                     assert_eq!(statements.len(), 2);
                 }
                 _ => panic!("Corpo deveria ser um bloco"),
@@ -312,3 +312,5 @@ fn test_exact_syntax_md_example() {
         _ => panic!("Esperava um do-while statement"),
     }
 }
+
+

@@ -41,8 +41,8 @@ struct StaticContent {
 
 // Função para inicializar servidor HTTP simples usando threads nativas
 fn start_simple_http_server(server_id: String, host: String, port: u16, stop_receiver: mpsc::Receiver<()>) {
-    use std::net::{TcpListener, TcpStream};
-    use std::io::prelude::*;
+    use std::net::TcpListener;
+    
     
     let addr = format!("{}:{}", host, port);
     match TcpListener::bind(&addr) {
@@ -394,7 +394,7 @@ fn native_http_server_get(args: &[RuntimeValue]) -> Result<RuntimeValue, Runtime
         return Err(RuntimeError::ArgumentError("native_http_server_get espera 3 argumentos".to_string()));
     }
     
-    let mut new_args = vec![
+    let new_args = vec![
         args[0].clone(),
         RuntimeValue::String("GET".to_string()),
         args[1].clone(),

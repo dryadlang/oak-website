@@ -1,16 +1,15 @@
 // crates/dryad_parser/tests/array_parser_tests.rs
 use dryad_parser::{Parser, ast::*};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_tokens(input: &str) -> Program {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -23,10 +22,10 @@ fn test_parse_empty_array() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "arr");
             match expr {
-                Expr::Array(elements) => {
+                Expr::Array(elements, _) => {
                     assert_eq!(elements.len(), 0);
                 },
                 _ => panic!("Esperado Array, encontrado {:?}", expr),
@@ -42,24 +41,24 @@ fn test_parse_array_with_numbers() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "numeros");
             match expr {
-                Expr::Array(elements) => {
+                Expr::Array(elements, _) => {
                     assert_eq!(elements.len(), 3);
                     
                     match &elements[0] {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 1.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 1.0),
                         _ => panic!("Esperado número 1"),
                     }
                     
                     match &elements[1] {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 2.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 2.0),
                         _ => panic!("Esperado número 2"),
                     }
                     
                     match &elements[2] {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 3.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 3.0),
                         _ => panic!("Esperado número 3"),
                     }
                 },
@@ -76,17 +75,17 @@ fn test_parse_array_access() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "valor");
             match expr {
-                Expr::Index(array_expr, index_expr) => {
+                Expr::Index(array_expr, index_expr, _) => {
                     match array_expr.as_ref() {
-                        Expr::Variable(var_name) => assert_eq!(var_name, "arr"),
+                        Expr::Variable(var_name, _) => assert_eq!(var_name, "arr"),
                         _ => panic!("Esperado variável arr"),
                     }
                     
                     match index_expr.as_ref() {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 0.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 0.0),
                         _ => panic!("Esperado índice 0"),
                     }
                 },
@@ -103,10 +102,10 @@ fn test_parse_empty_tuple() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "vazio");
             match expr {
-                Expr::Tuple(elements) => {
+                Expr::Tuple(elements, _) => {
                     assert_eq!(elements.len(), 0);
                 },
                 _ => panic!("Esperado Tuple, encontrado {:?}", expr),
@@ -122,12 +121,12 @@ fn test_parse_tuple_access() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "valor");
             match expr {
-                Expr::TupleAccess(tuple_expr, index) => {
+                Expr::TupleAccess(tuple_expr, index, _) => {
                     match tuple_expr.as_ref() {
-                        Expr::Variable(var_name) => assert_eq!(var_name, "tupla"),
+                        Expr::Variable(var_name, _) => assert_eq!(var_name, "tupla"),
                         _ => panic!("Esperado variável tupla"),
                     }
                     

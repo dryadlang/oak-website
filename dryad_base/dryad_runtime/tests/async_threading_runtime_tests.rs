@@ -1,7 +1,7 @@
 // crates/dryad_runtime/tests/async_threading_runtime_tests.rs
 use dryad_runtime::{Interpreter, Value};
-use dryad_parser::{Parser, ast::Program};
-use dryad_lexer::Lexer;
+use dryad_parser::Parser;
+use dryad_lexer::{Lexer, token::Token};
 use dryad_errors::DryadError;
 
 fn parse_and_execute(input: &str) -> Result<Value, DryadError> {
@@ -9,12 +9,10 @@ fn parse_and_execute(input: &str) -> Result<Value, DryadError> {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token()? {
-            dryad_lexer::token::Token::Eof => {
-                tokens.push(dryad_lexer::token::Token::Eof);
-                break;
-            }
-            token => tokens.push(token)
+        let token = lexer.next_token()?;
+        match token.token {
+            Token::Eof => break,
+            _ => tokens.push(token)
         }
     }
     

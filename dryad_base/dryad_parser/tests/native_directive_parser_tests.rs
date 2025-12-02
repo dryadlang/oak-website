@@ -7,11 +7,13 @@ fn parse_input(input: &str) -> Result<Program, dryad_errors::DryadError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
+    
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+        let token = lexer.next_token().unwrap();
+        if token.token == Token::Eof {
+            break;
         }
+        tokens.push(token);
     }
     
     let mut parser = Parser::new(tokens);
@@ -25,7 +27,7 @@ fn test_parse_single_native_directive() {
     
     assert_eq!(program.statements.len(), 1);
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => {
+        Stmt::NativeDirective(module, _) => {
             assert_eq!(module, "console_io");
         }
         _ => panic!("Esperado NativeDirective"),
@@ -44,17 +46,15 @@ fn test_parse_multiple_native_directives() {
     assert_eq!(program.statements.len(), 3);
     
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "console_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "console_io"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[1] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "file_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "file_io"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[2] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "debug"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "debug"),
         _ => panic!("Esperado NativeDirective"),
     }
 }
@@ -71,17 +71,15 @@ fn test_parse_native_directive_with_code() {
     assert_eq!(program.statements.len(), 3);
     
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "console_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "console_io"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[1] {
-        Stmt::VarDeclaration(name, _) => assert_eq!(name, "x"),
+        Stmt::VarDeclaration(name, _, _) => assert_eq!(name, "x"),
         _ => panic!("Esperado VarDeclaration"),
     }
-    
     match &program.statements[2] {
-        Stmt::Expression(_) => {}, // Chamada de função
+        Stmt::Expression(..) => {},
         _ => panic!("Esperado Expression"),
     }
 }
@@ -100,12 +98,11 @@ fn test_parse_native_directive_at_beginning() {
     assert_eq!(program.statements.len(), 3);
     
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "debug"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "debug"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[1] {
-        Stmt::FunctionDeclaration(name, _, _) => assert_eq!(name, "test"),
+        Stmt::FunctionDeclaration(name, _, _, _) => assert_eq!(name, "test"),
         _ => panic!("Esperado FunctionDeclaration"),
     }
 }
@@ -124,27 +121,23 @@ fn test_parse_native_directive_mixed_positions() {
     assert_eq!(program.statements.len(), 5);
     
     match &program.statements[0] {
-        Stmt::VarDeclaration(name, _) => assert_eq!(name, "x"),
+        Stmt::VarDeclaration(name, _, _) => assert_eq!(name, "x"),
         _ => panic!("Esperado VarDeclaration"),
     }
-    
     match &program.statements[1] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "console_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "console_io"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[2] {
-        Stmt::Expression(_) => {}, // native_print call
+        Stmt::Expression(..) => {},
         _ => panic!("Esperado Expression"),
     }
-    
     match &program.statements[3] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "debug"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "debug"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[4] {
-        Stmt::VarDeclaration(name, _) => assert_eq!(name, "type_x"),
+        Stmt::VarDeclaration(name, _, _) => assert_eq!(name, "type_x"),
         _ => panic!("Esperado VarDeclaration"),
     }
 }
@@ -156,7 +149,7 @@ fn test_parse_native_directive_with_underscore() {
     
     assert_eq!(program.statements.len(), 1);
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => {
+        Stmt::NativeDirective(module, _) => {
             assert_eq!(module, "terminal_ansi");
         }
         _ => panic!("Esperado NativeDirective"),
@@ -170,7 +163,7 @@ fn test_parse_native_directive_with_numbers() {
     
     assert_eq!(program.statements.len(), 1);
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => {
+        Stmt::NativeDirective(module, _) => {
             assert_eq!(module, "crypto123");
         }
         _ => panic!("Esperado NativeDirective"),
@@ -206,17 +199,15 @@ fn test_parse_complex_program_with_directives() {
     
     // Verifica as primeiras 3 diretivas
     match &program.statements[0] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "console_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "console_io"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[1] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "debug"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "debug"),
         _ => panic!("Esperado NativeDirective"),
     }
-    
     match &program.statements[2] {
-        Stmt::NativeDirective(module) => assert_eq!(module, "file_io"),
+        Stmt::NativeDirective(module, _) => assert_eq!(module, "file_io"),
         _ => panic!("Esperado NativeDirective"),
     }
 }

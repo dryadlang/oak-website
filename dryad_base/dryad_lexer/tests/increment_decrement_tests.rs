@@ -1,5 +1,5 @@
 // crates/dryad_lexer/tests/increment_decrement_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 #[cfg(test)]
 mod increment_decrement_tests {
@@ -10,7 +10,7 @@ mod increment_decrement_tests {
         let mut lexer = Lexer::new("++");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("++".to_string()));
+        assert_eq!(token.token, Token::Operator("++".to_string()));
     }
 
     #[test]
@@ -18,7 +18,7 @@ mod increment_decrement_tests {
         let mut lexer = Lexer::new("--");
         let token = lexer.next_token().unwrap();
         
-        assert_eq!(token, Token::Operator("--".to_string()));
+        assert_eq!(token.token, Token::Operator("--".to_string()));
     }
 
     #[test]
@@ -26,10 +26,10 @@ mod increment_decrement_tests {
         let mut lexer = Lexer::new("+ ++");
         
         let token1 = lexer.next_token().unwrap();
-        assert_eq!(token1, Token::Operator("+".to_string()));
+        assert_eq!(token1.token, Token::Operator("+".to_string()));
         
         let token2 = lexer.next_token().unwrap(); // espaço é ignorado
-        assert_eq!(token2, Token::Operator("++".to_string()));
+        assert_eq!(token2.token, Token::Operator("++".to_string()));
     }
 
     #[test]
@@ -37,10 +37,10 @@ mod increment_decrement_tests {
         let mut lexer = Lexer::new("- --");
         
         let token1 = lexer.next_token().unwrap();
-        assert_eq!(token1, Token::Operator("-".to_string()));
+        assert_eq!(token1.token, Token::Operator("-".to_string()));
         
         let token2 = lexer.next_token().unwrap(); // espaço é ignorado
-        assert_eq!(token2, Token::Operator("--".to_string()));
+        assert_eq!(token2.token, Token::Operator("--".to_string()));
     }
 
     #[test]
@@ -51,15 +51,15 @@ mod increment_decrement_tests {
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
             tokens.push(token);
         }
         
         // Verifica se os tokens ++ e -- estão presentes
-        let increment_found = tokens.iter().any(|t| matches!(t, Token::Operator(op) if op == "++"));
-        let decrement_found = tokens.iter().any(|t| matches!(t, Token::Operator(op) if op == "--"));
+        let increment_found = tokens.iter().any(|t| matches!(&t.token, Token::Operator(op) if op == "++"));
+        let decrement_found = tokens.iter().any(|t| matches!(&t.token, Token::Operator(op) if op == "--"));
         
         assert!(increment_found, "Token ++ não foi encontrado");
         assert!(decrement_found, "Token -- não foi encontrado");
@@ -79,17 +79,17 @@ contador--;  // Decrementa 1 (agora contador e 0)
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
             tokens.push(token);
         }
         
         // Verifica se todos os tokens esperados estão presentes
-        let let_found = tokens.iter().any(|t| matches!(t, Token::Keyword(kw) if kw == "let"));
-        let identifier_found = tokens.iter().any(|t| matches!(t, Token::Identifier(id) if id == "contador"));
-        let increment_found = tokens.iter().any(|t| matches!(t, Token::Operator(op) if op == "++"));
-        let decrement_found = tokens.iter().any(|t| matches!(t, Token::Operator(op) if op == "--"));
+        let let_found = tokens.iter().any(|t| matches!(&t.token, Token::Keyword(kw) if kw == "let"));
+        let identifier_found = tokens.iter().any(|t| matches!(&t.token, Token::Identifier(id) if id == "contador"));
+        let increment_found = tokens.iter().any(|t| matches!(&t.token, Token::Operator(op) if op == "++"));
+        let decrement_found = tokens.iter().any(|t| matches!(&t.token, Token::Operator(op) if op == "--"));
         
         assert!(let_found, "Token let não foi encontrado");
         assert!(identifier_found, "Token contador não foi encontrado");
@@ -105,10 +105,10 @@ contador--;  // Decrementa 1 (agora contador e 0)
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 if op == "++" || op == "--" {
                     operators.push(op);
                 }
@@ -131,10 +131,10 @@ contador--;  // Decrementa 1 (agora contador e 0)
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Operator(op) = token {
+            if let Token::Operator(op) = token.token {
                 match op.as_str() {
                     "++" => increment_count += 1,
                     "--" => decrement_count += 1,

@@ -1,7 +1,7 @@
 // crates/dryad_runtime/tests/increment_decrement_runtime_tests.rs
 use dryad_runtime::Interpreter;
 use dryad_parser::Parser;
-use dryad_lexer::Lexer;
+use dryad_lexer::{Lexer, token::Token};
 use dryad_errors::DryadError;
 
 fn execute_program(source: &str) -> Result<String, DryadError> {
@@ -10,7 +10,7 @@ fn execute_program(source: &str) -> Result<String, DryadError> {
     
     loop {
         let token = lexer.next_token()?;
-        if matches!(token, dryad_lexer::Token::Eof) {
+        if matches!(token.token, Token::Eof) {
             tokens.push(token);
             break;
         }

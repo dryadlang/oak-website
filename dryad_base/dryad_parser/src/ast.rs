@@ -1,58 +1,68 @@
 // crates/dryad_parser/src/ast.rs
+use dryad_errors::SourceLocation;
+
 #[derive(Debug, Clone)]
 pub enum Stmt {
-    Expression(Expr),
-    VarDeclaration(String, Option<Expr>), // nome, valor opcional
-    ConstDeclaration(String, Expr),       // nome, valor obrigatório
-    Assignment(String, Expr),             // nome, valor
-    PropertyAssignment(Expr, String, Expr), // object, property, value
-    IndexAssignment(Expr, Expr, Expr),    // array/object, index, value
-    Block(Vec<Stmt>),                    // { stmt1; stmt2; ... }
-    If(Expr, Box<Stmt>),                 // if (condição) { bloco }
-    IfElse(Expr, Box<Stmt>, Box<Stmt>),  // if (condição) { bloco } else { bloco }
-    While(Expr, Box<Stmt>),              // while (condição) { bloco }
-    DoWhile(Box<Stmt>, Expr),            // do { bloco } while (condição);
-    For(Option<Box<Stmt>>, Option<Expr>, Option<Box<Stmt>>, Box<Stmt>), // for (init; condition; update) { body }
-    ForEach(String, Expr, Box<Stmt>),    // for var in iterable { body }
-    Break,                               // break;
-    Continue,                            // continue;
-    Try(Box<Stmt>, Option<(String, Box<Stmt>)>, Option<Box<Stmt>>), // try { } catch (var) { } finally { }
-    Throw(Expr),                         // throw expression;
-    FunctionDeclaration(String, Vec<String>, Box<Stmt>), // function name(params...) { body }
-    AsyncFunctionDeclaration(String, Vec<String>, Box<Stmt>), // async function name(params...) { body }
-    ThreadFunctionDeclaration(String, Vec<String>, Box<Stmt>), // thread function name(params...) { body }
-    ClassDeclaration(String, Option<String>, Vec<ClassMember>), // class Name [extends Parent] { members... }
-    Export(Box<Stmt>),                   // export statement
-    Use(String),                         // use "module/path"
-    Return(Option<Expr>),                // return [expression];
-    NativeDirective(String),             // #<module_name>
+    Expression(Expr, SourceLocation),
+    VarDeclaration(String, Option<Expr>, SourceLocation), // nome, valor opcional
+    ConstDeclaration(String, Expr, SourceLocation),       // nome, valor obrigatório
+    Assignment(String, Expr, SourceLocation),             // nome, valor
+    PropertyAssignment(Expr, String, Expr, SourceLocation), // object, property, value
+    IndexAssignment(Expr, Expr, Expr, SourceLocation),    // array/object, index, value
+    Block(Vec<Stmt>, SourceLocation),                    // { stmt1; stmt2; ... }
+    If(Expr, Box<Stmt>, SourceLocation),                 // if (condição) { bloco }
+    IfElse(Expr, Box<Stmt>, Box<Stmt>, SourceLocation),  // if (condição) { bloco } else { bloco }
+    While(Expr, Box<Stmt>, SourceLocation),              // while (condição) { bloco }
+    DoWhile(Box<Stmt>, Expr, SourceLocation),            // do { bloco } while (condição);
+    For(Option<Box<Stmt>>, Option<Expr>, Option<Box<Stmt>>, Box<Stmt>, SourceLocation), // for (init; condition; update) { body }
+    ForEach(String, Expr, Box<Stmt>, SourceLocation),    // for var in iterable { body }
+    Break(SourceLocation),                               // break;
+    Continue(SourceLocation),                            // continue;
+    Try(Box<Stmt>, Option<(String, Box<Stmt>)>, Option<Box<Stmt>>, SourceLocation), // try { } catch (var) { } finally { }
+    Throw(Expr, SourceLocation),                         // throw expression;
+    FunctionDeclaration(String, Vec<String>, Box<Stmt>, SourceLocation), // function name(params...) { body }
+    AsyncFunctionDeclaration(String, Vec<String>, Box<Stmt>, SourceLocation), // async function name(params...) { body }
+    ThreadFunctionDeclaration(String, Vec<String>, Box<Stmt>, SourceLocation), // thread function name(params...) { body }
+    ClassDeclaration(String, Option<String>, Vec<ClassMember>, SourceLocation), // class Name [extends Parent] { members... }
+    Export(Box<Stmt>, SourceLocation),                   // export statement
+    Use(String, SourceLocation),                         // use "module/path"
+    Import(ImportKind, String, SourceLocation),          // import statement
+    Return(Option<Expr>, SourceLocation),                // return [expression];
+    NativeDirective(String, SourceLocation),             // #<module_name>
+}
+
+#[derive(Debug, Clone)]
+pub enum ImportKind {
+    Named(Vec<String>),                  // import { func1, func2 } from "module"
+    Namespace(String),                   // import * as name from "module"
+    SideEffect,                          // import "module"
 }
 
 #[derive(Debug, Clone)]
 pub enum Expr {
-    Literal(Literal),
-    Binary(Box<Expr>, String, Box<Expr>),
-    Unary(String, Box<Expr>),
-    Variable(String),
-    Call(Box<Expr>, Vec<Expr>),
-    PostIncrement(Box<Expr>),             // x++
-    PostDecrement(Box<Expr>),             // x--
-    PreIncrement(Box<Expr>),              // ++x
-    PreDecrement(Box<Expr>),              // --x
-    Array(Vec<Expr>),                     // [expr1, expr2, ...]
-    Tuple(Vec<Expr>),                     // (expr1, expr2, ...)
-    Index(Box<Expr>, Box<Expr>),          // array[index]
-    TupleAccess(Box<Expr>, usize),        // tuple.index
-    Lambda(Vec<String>, Box<Expr>),       // (params...) => expr
-    This,                                 // this
-    Super,                                // super
-    MethodCall(Box<Expr>, String, Vec<Expr>), // object.method(args...)
-    PropertyAccess(Box<Expr>, String),    // object.property
-    ClassInstantiation(String, Vec<Expr>), // ClassName(args...)
-    ObjectLiteral(Vec<ObjectProperty>),   // { key: value, method() { ... } }
-    Await(Box<Expr>),                     // await expr
-    ThreadCall(Box<Expr>, Vec<Expr>),     // thread(func, args...)
-    MutexCreation,                        // mutex()
+    Literal(Literal, SourceLocation),
+    Binary(Box<Expr>, String, Box<Expr>, SourceLocation),
+    Unary(String, Box<Expr>, SourceLocation),
+    Variable(String, SourceLocation),
+    Call(Box<Expr>, Vec<Expr>, SourceLocation),
+    PostIncrement(Box<Expr>, SourceLocation),             // x++
+    PostDecrement(Box<Expr>, SourceLocation),             // x--
+    PreIncrement(Box<Expr>, SourceLocation),              // ++x
+    PreDecrement(Box<Expr>, SourceLocation),              // --x
+    Array(Vec<Expr>, SourceLocation),                     // [expr1, expr2, ...]
+    Tuple(Vec<Expr>, SourceLocation),                     // (expr1, expr2, ...)
+    Index(Box<Expr>, Box<Expr>, SourceLocation),          // array[index]
+    TupleAccess(Box<Expr>, usize, SourceLocation),        // tuple.index
+    Lambda(Vec<String>, Box<Expr>, SourceLocation),       // (params...) => expr
+    This(SourceLocation),                                 // this
+    Super(SourceLocation),                                // super
+    MethodCall(Box<Expr>, String, Vec<Expr>, SourceLocation), // object.method(args...)
+    PropertyAccess(Box<Expr>, String, SourceLocation),    // object.property
+    ClassInstantiation(String, Vec<Expr>, SourceLocation), // ClassName(args...)
+    ObjectLiteral(Vec<ObjectProperty>, SourceLocation),   // { key: value, method() { ... } }
+    Await(Box<Expr>, SourceLocation),                     // await expr
+    ThreadCall(Box<Expr>, Vec<Expr>, SourceLocation),     // thread(func, args...)
+    MutexCreation(SourceLocation),                        // mutex()
 }
 
 #[derive(Debug, Clone)]

@@ -1,0 +1,614 @@
+// ===================================================
+// GREENLEAF - DataFrames (Pandas-like)
+// ===================================================
+// 
+// Implementação básica de DataFrames
+// Inspirado em Pandas, mas muito simplificado
+//
+// Funcionalidades:
+// - Criação de DataFrames
+// - Seleção de colunas/linhas
+// - Operações básicas
+// - Estatísticas descritivas
+//
+// ===================================================
+
+// Classe DataFrame
+class DataFrame {
+    constructor(data, columns) {
+        this.data = data;        // Array de objetos (linhas)
+        this.columns = columns;  // Array de nomes de colunas
+        this.shape = [data.length, columns.length];
+    }
+    
+    // Obter coluna por nome
+    function get_column(col_name) {
+        let col_index = -1;
+        for (let i = 0; i < this.columns.length; i++) {
+            if (this.columns[i] == col_name) {
+                col_index = i;
+                break;
+            }
+        }
+        if (col_index == -1) return null;
+        
+        let column_data = [];
+        for (let i = 0; i < this.data.length; i++) {
+            column_data[i] = this.data[i][col_index];
+        }
+        return column_data;
+    }
+    
+    // Definir coluna
+    function set_column(col_name, values) {
+        if (values.length != this.data.length) {
+            print("Erro: Número de valores deve corresponder ao número de linhas!");
+            return false;
+        }
+        
+        let col_index = -1;
+        for (let i = 0; i < this.columns.length; i++) {
+            if (this.columns[i] == col_name) {
+                col_index = i;
+                break;
+            }
+        }
+        
+        if (col_index == -1) {
+            // Nova coluna
+            this.columns.push(col_name);
+            col_index = this.columns.length - 1;
+            this.shape[1]++;
+        }
+        
+        for (let i = 0; i < this.data.length; i++) {
+            this.data[i][col_index] = values[i];
+        }
+        return true;
+    }
+    
+    // Obter linha por índice
+    function get_row(index) {
+        if (index < 0 || index >= this.data.length) {
+            return null;
+        }
+        return this.data[index];
+    }
+    
+    // Adicionar linha
+    function add_row(row_data) {
+        if (row_data.length != this.columns.length) {
+            print("Erro: Número de valores deve corresponder ao número de colunas!");
+            return false;
+        }
+        this.data.push(row_data);
+        this.shape[0]++;
+        return true;
+    }
+    
+    // Filtrar linhas baseado em condição
+    function filter(condition_func) {
+        let filtered_data = [];
+        for (let i = 0; i < this.data.length; i++) {
+            if (condition_func(this.data[i])) {
+                filtered_data.push(this.data[i]);
+            }
+        }
+        return new DataFrame(filtered_data, this.columns);
+    }
+    
+    // Estatísticas descritivas para coluna numérica
+    function describe(col_name) {
+        let column = this.get_column(col_name);
+        if (column == null || column.length == 0) {
+            return null;
+        }
+        
+        let stats = new Statistics(column);
+        return {
+            "count": column.length,
+            "mean": stats.mean(),
+            "std": stats.std_dev(),
+            "min": stats.min(),
+            "25%": stats.quartile(1),
+            "50%": stats.median(),
+            "75%": stats.quartile(3),
+            "max": stats.max()
+        };
+    }
+    
+    // Agrupar por coluna e aplicar função
+    function groupby(group_col, agg_func) {
+        let groups = {};
+        for (let i = 0; i < this.data.length; i++) {
+            let group_key = this.data[i][this.columns.indexOf(group_col)];
+            if (groups[group_key] == null) {
+                groups[group_key] = [];
+            }
+            groups[group_key].push(this.data[i]);
+        }
+        
+        let result_data = [];
+        let result_columns = [group_col];
+        
+        // Adicionar colunas para cada função de agregação
+        for (let func_name in agg_func) {
+            result_columns.push(func_name);
+        }
+        
+        for (let key in groups) {
+            let row = [key];
+            for (let func_name in agg_func) {
+                let col_name = agg_func[func_name];
+                let values = [];
+                for (let i = 0; i < groups[key].length; i++) {
+                    values.push(groups[key][i][this.columns.indexOf(col_name)]);
+                }
+                let stats = new Statistics(values);
+                if (func_name == "mean") {
+                    row.push(stats.mean());
+                } else if (func_name == "sum") {
+                    row.push(stats.sum());
+                } else if (func_name == "count") {
+                    row.push(values.length);
+                } else if (func_name == "min") {
+                    row.push(stats.min());
+                } else if (func_name == "max") {
+                    row.push(stats.max());
+                }
+            }
+            result_data.push(row);
+        }
+        
+        return new DataFrame(result_data, result_columns);
+    }
+    
+    // Ordenar por coluna
+    function sort_by(col_name, ascending) {
+        if (ascending == null) ascending = true;
+        let col_index = this.columns.indexOf(col_name);
+        if (col_index == -1) return this;
+        
+        let sorted_data = [];
+        for (let i = 0; i < this.data.length; i++) {
+            sorted_data[i] = this.data[i];
+        }
+        
+        sorted_data.sort(function(a, b) {
+            let val_a = a[col_index];
+            let val_b = b[col_index];
+            if (ascending) {
+                return val_a - val_b;
+            } else {
+                return val_b - val_a;
+            }
+        });
+        
+        return new DataFrame(sorted_data, this.columns);
+    }
+    
+    // Representação em string (simplificada)
+    function to_string() {
+        let result = "DataFrame(" + this.shape[0] + " rows x " + this.shape[1] + " columns)\n";
+        
+        // Cabeçalho
+        result += "| ";
+        for (let i = 0; i < this.columns.length; i++) {
+            result += this.columns[i] + " | ";
+        }
+        result += "\n";
+        
+        // Linhas (máximo 5 para preview)
+        let max_rows = this.data.length < 5 ? this.data.length : 5;
+        for (let i = 0; i < max_rows; i++) {
+            result += "| ";
+            for (let j = 0; j < this.columns.length; j++) {
+                result += this.data[i][j] + " | ";
+            }
+            result += "\n";
+        }
+        
+        if (this.data.length > 5) {
+            result += "... (" + (this.data.length - 5) + " more rows)\n";
+        }
+        
+        return result;
+    }
+}
+
+// Funções utilitárias para criar DataFrames
+
+// Criar DataFrame a partir de dicionários
+function from_dict(data_dict) {
+    let columns = [];
+    for (let key in data_dict) {
+        columns.push(key);
+    }
+    
+    let num_rows = data_dict[columns[0]].length;
+    let data = [];
+    
+    for (let i = 0; i < num_rows; i++) {
+        let row = [];
+        for (let j = 0; j < columns.length; j++) {
+            row[j] = data_dict[columns[j]][i];
+        }
+        data.push(row);
+    }
+    
+    return new DataFrame(data, columns);
+}
+
+// Ler CSV simples (formato básico)
+function read_csv_simple(csv_text) {
+    let lines = csv_text.split("\n");
+    if (lines.length < 2) return null;
+    
+    let columns = lines[0].split(",");
+    let data = [];
+    
+    for (let i = 1; i < lines.length; i++) {
+        if (lines[i].trim() == "") continue;
+        let values = lines[i].split(",");
+        // Converter strings para números se possível
+        for (let j = 0; j < values.length; j++) {
+            let num = parseFloat(values[j]);
+            if (!isNaN(num)) {
+                values[j] = num;
+            }
+        }
+        data.push(values);
+    }
+    
+    return new DataFrame(data, columns);
+}
+
+// Mesclar DataFrames (join simples)
+function merge(df1, df2, on_column) {
+    let result_data = [];
+    let result_columns = df1.columns.slice();  // Copiar colunas de df1
+    
+    // Adicionar colunas de df2 (exceto a coluna de join)
+    for (let i = 0; i < df2.columns.length; i++) {
+        if (df2.columns[i] != on_column) {
+            result_columns.push(df2.columns[i]);
+        }
+    }
+    
+    let col1_index = df1.columns.indexOf(on_column);
+    let col2_index = df2.columns.indexOf(on_column);
+    
+    for (let i = 0; i < df1.data.length; i++) {
+        let key = df1.data[i][col1_index];
+        for (let j = 0; j < df2.data.length; j++) {
+            if (df2.data[j][col2_index] == key) {
+                let new_row = df1.data[i].slice();  // Copiar linha de df1
+                // Adicionar valores de df2 (exceto coluna de join)
+                for (let k = 0; k < df2.columns.length; k++) {
+                    if (k != col2_index) {
+                        new_row.push(df2.data[j][k]);
+                    }
+                }
+                result_data.push(new_row);
+                break;  // Assumindo join 1:1 simples
+            }
+        }
+    }
+    
+    return new DataFrame(result_data, result_columns);
+}
+
+// ===================================================
+// OPERAÇÕES AVANÇADAS EM DATAFRAMES
+// ===================================================
+
+// Aplicar função a coluna
+export function apply(df, col_name, func) {
+    let col_index = -1;
+    
+    for (let i = 0; i < df.columns.length; i++) {
+        if (df.columns[i] == col_name) {
+            col_index = i;
+        }
+    }
+    
+    if (col_index == -1) {
+        print("Erro: Coluna não encontrada");
+        return df;
+    }
+    
+    let new_data = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let row = df.data[i];
+        let new_row = [];
+        
+        for (let j = 0; j < row.length; j++) {
+            if (j == col_index) {
+                new_row = new_row + [func(row[j])];
+            } else {
+                new_row = new_row + [row[j]];
+            }
+        }
+        
+        new_data = new_data + [new_row];
+    }
+    
+    return new DataFrame(new_data, df.columns);
+}
+
+// Remover duplicatas
+export function drop_duplicates(df) {
+    let seen = [];
+    let unique_data = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let row_str = "";
+        for (let j = 0; j < df.data[i].length; j++) {
+            row_str = row_str + df.data[i][j] + "|";
+        }
+        
+        let is_duplicate = false;
+        for (let k = 0; k < seen.length; k++) {
+            if (seen[k] == row_str) {
+                is_duplicate = true;
+            }
+        }
+        
+        if (!is_duplicate) {
+            seen = seen + [row_str];
+            unique_data = unique_data + [df.data[i]];
+        }
+    }
+    
+    return new DataFrame(unique_data, df.columns);
+}
+
+// Remover linhas com valores nulos
+export function dropna(df) {
+    let clean_data = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let has_null = false;
+        
+        for (let j = 0; j < df.data[i].length; j++) {
+            if (df.data[i][j] == null) {
+                has_null = true;
+            }
+        }
+        
+        if (!has_null) {
+            clean_data = clean_data + [df.data[i]];
+        }
+    }
+    
+    return new DataFrame(clean_data, df.columns);
+}
+
+// Preencher valores nulos
+export function fillna(df, value) {
+    let filled_data = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let row = [];
+        
+        for (let j = 0; j < df.data[i].length; j++) {
+            if (df.data[i][j] == null) {
+                row = row + [value];
+            } else {
+                row = row + [df.data[i][j]];
+            }
+        }
+        
+        filled_data = filled_data + [row];
+    }
+    
+    return new DataFrame(filled_data, df.columns);
+}
+
+// Selecionar múltiplas colunas
+export function select(df, column_names) {
+    let indices = [];
+    
+    for (let i = 0; i < column_names.length; i++) {
+        for (let j = 0; j < df.columns.length; j++) {
+            if (df.columns[j] == column_names[i]) {
+                indices = indices + [j];
+            }
+        }
+    }
+    
+    let new_data = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let row = [];
+        
+        for (let j = 0; j < indices.length; j++) {
+            row = row + [df.data[i][indices[j]]];
+        }
+        
+        new_data = new_data + [row];
+    }
+    
+    return new DataFrame(new_data, column_names);
+}
+
+// Renomear colunas
+export function rename_columns(df, old_names, new_names) {
+    let new_columns = [];
+    
+    for (let i = 0; i < df.columns.length; i++) {
+        let found = false;
+        
+        for (let j = 0; j < old_names.length; j++) {
+            if (df.columns[i] == old_names[j]) {
+                new_columns = new_columns + [new_names[j]];
+                found = true;
+            }
+        }
+        
+        if (!found) {
+            new_columns = new_columns + [df.columns[i]];
+        }
+    }
+    
+    return new DataFrame(df.data, new_columns);
+}
+
+// Head - primeiras n linhas
+export function head(df, n) {
+    if (n > df.data.length) {
+        n = df.data.length;
+    }
+    
+    let head_data = [];
+    
+    for (let i = 0; i < n; i++) {
+        head_data = head_data + [df.data[i]];
+    }
+    
+    return new DataFrame(head_data, df.columns);
+}
+
+// Tail - últimas n linhas
+export function tail(df, n) {
+    if (n > df.data.length) {
+        n = df.data.length;
+    }
+    
+    let tail_data = [];
+    let start = df.data.length - n;
+    
+    for (let i = start; i < df.data.length; i++) {
+        tail_data = tail_data + [df.data[i]];
+    }
+    
+    return new DataFrame(tail_data, df.columns);
+}
+
+// Sample - amostra aleatória (simplificada)
+export function sample(df, n) {
+    if (n > df.data.length) {
+        n = df.data.length;
+    }
+    
+    // Amostragem simples (primeiras n linhas, idealmente seria aleatório)
+    return head(df, n);
+}
+
+// Valor único por coluna
+export function nunique(df, col_name) {
+    let col_index = -1;
+    
+    for (let i = 0; i < df.columns.length; i++) {
+        if (df.columns[i] == col_name) {
+            col_index = i;
+        }
+    }
+    
+    if (col_index == -1) {
+        return 0;
+    }
+    
+    let unique_values = [];
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let val = df.data[i][col_index];
+        let found = false;
+        
+        for (let j = 0; j < unique_values.length; j++) {
+            if (unique_values[j] == val) {
+                found = true;
+            }
+        }
+        
+        if (!found) {
+            unique_values = unique_values + [val];
+        }
+    }
+    
+    return unique_values.length;
+}
+
+// Contar valores por coluna
+export function value_counts(df, col_name) {
+    let col_index = -1;
+    
+    for (let i = 0; i < df.columns.length; i++) {
+        if (df.columns[i] == col_name) {
+            col_index = i;
+        }
+    }
+    
+    if (col_index == -1) {
+        return {};
+    }
+    
+    let counts = {};
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let val = df.data[i][col_index];
+        
+        if (counts[val] == null) {
+            counts[val] = 1;
+        } else {
+            counts[val] = counts[val] + 1;
+        }
+    }
+    
+    return counts;
+}
+
+// Pivot table simples
+export function pivot_table(df, index_col, values_col, aggfunc) {
+    let col_index_idx = -1;
+    let col_values_idx = -1;
+    
+    for (let i = 0; i < df.columns.length; i++) {
+        if (df.columns[i] == index_col) {
+            col_index_idx = i;
+        }
+        if (df.columns[i] == values_col) {
+            col_values_idx = i;
+        }
+    }
+    
+    if (col_index_idx == -1 || col_values_idx == -1) {
+        return {};
+    }
+    
+    let groups = {};
+    
+    for (let i = 0; i < df.data.length; i++) {
+        let key = df.data[i][col_index_idx];
+        let val = df.data[i][col_values_idx];
+        
+        if (groups[key] == null) {
+            groups[key] = [val];
+        } else {
+            groups[key] = groups[key] + [val];
+        }
+    }
+    
+    let result = {};
+    
+    for (let key in groups) {
+        if (aggfunc == "mean") {
+            let sum = 0;
+            for (let i = 0; i < groups[key].length; i++) {
+                sum = sum + groups[key][i];
+            }
+            result[key] = sum / groups[key].length;
+        } else if (aggfunc == "sum") {
+            let sum = 0;
+            for (let i = 0; i < groups[key].length; i++) {
+                sum = sum + groups[key][i];
+            }
+            result[key] = sum;
+        } else if (aggfunc == "count") {
+            result[key] = groups[key].length;
+        }
+    }
+    
+    return result;
+}

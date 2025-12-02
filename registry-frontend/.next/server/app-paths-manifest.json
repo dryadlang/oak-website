@@ -1,0 +1,17 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/about/page": "app/about/page.js",
+  "/api/page": "app/api/page.js",
+  "/blog/page": "app/blog/page.js",
+  "/contact/page": "app/contact/page.js",
+  "/contribute/page": "app/contribute/page.js",
+  "/developer/page": "app/developer/page.js",
+  "/discord/page": "app/discord/page.js",
+  "/docs/page": "app/docs/page.js",
+  "/github/page": "app/github/page.js",
+  "/packages/page": "app/packages/page.js",
+  "/page": "app/page.js",
+  "/signin/page": "app/signin/page.js",
+  "/signup/page": "app/signup/page.js"
+}

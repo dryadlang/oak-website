@@ -1,5 +1,5 @@
 // crates/dryad_lexer/tests/assignment_operators_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 use dryad_errors::DryadError;
 
 #[cfg(test)]
@@ -9,25 +9,25 @@ mod assignment_operators_tests {
     #[test]
     fn test_tokenize_addition_assignment() {
         let mut lexer = Lexer::new("+=");
-        assert_eq!(lexer.next_token().unwrap(), Token::Operator("+=".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Operator("+=".to_string()));
     }
 
     #[test]
     fn test_tokenize_subtraction_assignment() {
         let mut lexer = Lexer::new("-=");
-        assert_eq!(lexer.next_token().unwrap(), Token::Operator("-=".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Operator("-=".to_string()));
     }
 
     #[test]
     fn test_tokenize_multiplication_assignment() {
         let mut lexer = Lexer::new("*=");
-        assert_eq!(lexer.next_token().unwrap(), Token::Operator("*=".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Operator("*=".to_string()));
     }
 
     #[test]
     fn test_tokenize_division_assignment() {
         let mut lexer = Lexer::new("/=");
-        assert_eq!(lexer.next_token().unwrap(), Token::Operator("/=".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Operator("/=".to_string()));
     }
 
     #[test]
@@ -57,7 +57,7 @@ mod assignment_operators_tests {
 
         for expected_token in expected_tokens {
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, expected_token);
+            assert_eq!(token.token, expected_token);
         }
     }
 
@@ -66,10 +66,10 @@ mod assignment_operators_tests {
         // Testa que += é diferente de + seguido de =
         let mut lexer = Lexer::new("x + = y");
         
-        assert_eq!(lexer.next_token().unwrap(), Token::Identifier("x".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Operator("+".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('='));
-        assert_eq!(lexer.next_token().unwrap(), Token::Identifier("y".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Identifier("x".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Operator("+".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('='));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Identifier("y".to_string()));
     }
 
     #[test]
@@ -104,7 +104,7 @@ mod assignment_operators_tests {
 
         for expected_token in expected_tokens {
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, expected_token);
+            assert_eq!(token.token, expected_token);
         }
     }
 }

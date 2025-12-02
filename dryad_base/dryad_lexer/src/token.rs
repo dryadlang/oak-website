@@ -1,4 +1,12 @@
 // crates/dryad_lexer/src/token.rs
+use dryad_errors::SourceLocation;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TokenWithLocation {
+    pub token: Token,
+    pub location: SourceLocation,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
     // Literais

@@ -2,7 +2,7 @@
 use clap::{Parser, Subcommand};
 use dryad_benchmark::{
     BenchmarkRunner, BenchmarkConfig, OutputFormat,
-    test_cases::{get_all_test_cases, TestCategory, get_test_cases_by_category},
+    test_cases::{get_all_test_cases, TestCategory},
     reports::ReportGenerator,
     profiler::Profiler,
 };
@@ -146,7 +146,7 @@ fn run_all_benchmarks(
     };
 
     let mut runner = BenchmarkRunner::new(config);
-    let mut profiler = if with_profile { Some(Profiler::new()) } else { None };
+    let profiler = if with_profile { Some(Profiler::new()) } else { None };
     
     let all_cases = get_all_test_cases();
     let total_tests: usize = all_cases.values().map(|v| v.len()).sum();
@@ -479,13 +479,13 @@ fn generate_and_display_report(
 }
 
 // Função auxiliar para tokenizar código completo
-fn tokenize_code(code: &str) -> Result<Vec<dryad_lexer::Token>, Box<dyn std::error::Error>> {
+fn tokenize_code(code: &str) -> Result<Vec<dryad_lexer::token::TokenWithLocation>, Box<dyn std::error::Error>> {
     let mut lexer = Lexer::new(code);
     let mut tokens = Vec::new();
     
     loop {
         let token = lexer.next_token()?;
-        let is_eof = matches!(token, dryad_lexer::Token::Eof);
+        let is_eof = matches!(token.token, dryad_lexer::Token::Eof);
         tokens.push(token);
         if is_eof {
             break;

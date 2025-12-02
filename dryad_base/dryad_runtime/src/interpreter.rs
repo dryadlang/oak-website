@@ -1,6 +1,6 @@
 // crates/dryad_runtime/src/interpreter.rs
-use dryad_parser::ast::{Expr, Literal, Stmt, Program, ClassMember, Visibility, ObjectProperty};
-use dryad_errors::DryadError;
+use dryad_parser::ast::{Expr, Literal, Stmt, Program, ClassMember, Visibility, ObjectProperty, ImportKind};
+use dryad_errors::{DryadError, StackTrace, StackFrame, SourceLocation};
 use crate::native_modules::NativeModuleManager;
 use std::collections::HashMap;
 use std::fs;
@@ -28,6 +28,7 @@ pub struct Interpreter {
     threads: HashMap<u64, std::thread::JoinHandle<Result<Value, DryadError>>>,
     mutexes: HashMap<u64, std::sync::Arc<std::sync::Mutex<()>>>,
     promises: HashMap<u64, tokio::task::JoinHandle<Result<Value, DryadError>>>,
+    current_stack_trace: StackTrace, // Stack trace atual para debugging
 }
 
 #[derive(Debug, Clone)]
@@ -200,6 +201,7 @@ impl Interpreter {
             threads: HashMap::new(),
             mutexes: HashMap::new(),
             promises: HashMap::new(),
+            current_stack_trace: StackTrace::new(),
         }
     }
 
@@ -208,11 +210,24 @@ impl Interpreter {
     }
 
     pub fn execute(&mut self, program: &Program) -> Result<String, DryadError> {
+        // Adicionar frame inicial do programa principal
+        let main_location = SourceLocation {
+            file: self.current_file_path.clone(),
+            line: 1,
+            column: 1,
+            position: 0,
+            source_line: Some("<main>".to_string()),
+        };
+        self.current_stack_trace.push_frame(StackFrame::new("<main>".to_string(), main_location));
+        
         let mut last_value = Value::Null;
         
         for statement in &program.statements {
             last_value = self.execute_statement(statement)?;
         }
+        
+        // Remover frame ao final
+        self.current_stack_trace.frames.pop();
         
         Ok(last_value.to_string())
     }
@@ -227,6 +242,21 @@ impl Interpreter {
         Ok(last_value)
     }
 
+    // Método helper para criar erros runtime com stack trace atual
+    fn runtime_error(&self, code: u16, message: &str) -> DryadError {
+        let location = self.current_stack_trace.frames.last()
+            .map(|frame| frame.location.clone())
+            .unwrap_or_else(SourceLocation::unknown);
+        
+        DryadError::Runtime {
+            code,
+            message: message.to_string(),
+            location,
+            stack_trace: self.current_stack_trace.clone(),
+            debug_context: None,
+        }
+    }
+
     // Método antigo mantido para compatibilidade com testes existentes
     pub fn eval(&mut self, expr: &Expr) -> Result<String, DryadError> {
         let value = self.evaluate(expr)?;
@@ -235,7 +265,7 @@ impl Interpreter {
 
     pub fn execute_statement(&mut self, stmt: &Stmt) -> Result<Value, DryadError> {
         match stmt {
-            Stmt::NativeDirective(module_name) => {
+            Stmt::NativeDirective(module_name, _) => {
                 // Usar exclusivamente o novo sistema modular
                 match self.activate_native_category(module_name) {
                     Ok(_) => {
@@ -243,12 +273,12 @@ impl Interpreter {
                         Ok(Value::Null)
                     }
                     Err(err) => {
-                        Err(DryadError::new(6001, &format!("Categoria nativa desconhecida: {} ({})", module_name, err)))
+                        Err(self.runtime_error(6001, &format!("Categoria nativa desconhecida: {} ({})", module_name, err)))
                     }
                 }
             }
-            Stmt::Expression(expr) => self.evaluate(expr),
-            Stmt::VarDeclaration(name, initializer) => {
+            Stmt::Expression(expr, _) => self.evaluate(expr),
+            Stmt::VarDeclaration(name, initializer, _) => {
                 let value = match initializer {
                     Some(expr) => self.evaluate(expr)?,
                     None => Value::Null,
@@ -257,32 +287,32 @@ impl Interpreter {
                 self.variables.insert(name.clone(), value);
                 Ok(Value::Null) // Declarações de variáveis sempre retornam null
             }
-            Stmt::ConstDeclaration(name, expr) => {
+            Stmt::ConstDeclaration(name, expr, _) => {
                 // Verifica se a constante já foi declarada
                 if self.constants.contains_key(name) {
-                    return Err(DryadError::new(3002, &format!("Constante '{}' já foi declarada", name)));
+                    return Err(self.runtime_error(3002, &format!("Constante '{}' já foi declarada", name)));
                 }
                 
                 let value = self.evaluate(expr)?;
                 self.constants.insert(name.clone(), value);
                 Ok(Value::Null) // Declarações de constantes sempre retornam null
             }
-            Stmt::Assignment(name, expr) => {
+            Stmt::Assignment(name, expr, _) => {
                 let value = self.evaluate(expr)?;
                 
                 // Verifica se não está tentando modificar uma constante
                 if self.constants.contains_key(name) {
-                    return Err(DryadError::new(3011, &format!("Não é possível modificar a constante '{}'", name)));
+                    return Err(self.runtime_error(3011, &format!("Não é possível modificar a constante '{}'", name)));
                 }
                 
                 if !self.variables.contains_key(name) {
-                    return Err(DryadError::new(3001, &format!("Variável '{}' não foi declarada", name)));
+                    return Err(self.runtime_error(3001, &format!("Variável '{}' não foi declarada", name)));
                 }
                 
                 self.variables.insert(name.clone(), value.clone());
                 Ok(value)
             }
-            Stmt::PropertyAssignment(object_expr, property_name, value_expr) => {
+            Stmt::PropertyAssignment(object_expr, property_name, value_expr, _) => {
                 let value = self.evaluate(value_expr)?;
                 let object = self.evaluate(object_expr)?;
                 
@@ -299,10 +329,10 @@ impl Interpreter {
                         
                         Ok(value)
                     }
-                    _ => Err(DryadError::new(3034, "Tentativa de atribuir propriedade a valor que não é uma instância"))
+                    _ => Err(self.runtime_error(3034, "Tentativa de atribuir propriedade a valor que não é uma instância"))
                 }
             }
-            Stmt::IndexAssignment(array_expr, index_expr, value_expr) => {
+            Stmt::IndexAssignment(array_expr, index_expr, value_expr, _) => {
                 let value = self.evaluate(value_expr)?;
                 let index_value = self.evaluate(index_expr)?;
                 
@@ -310,10 +340,10 @@ impl Interpreter {
                 let result = self.execute_index_assignment(array_expr, index_value, value)?;
                 Ok(result)
             }
-            Stmt::Block(statements) => {
+            Stmt::Block(statements, _) => {
                 self.execute_block(statements)
             }
-            Stmt::If(condition, then_stmt) => {
+            Stmt::If(condition, then_stmt, _) => {
                 let condition_value = self.evaluate(condition)?;
                 if self.is_truthy(&condition_value) {
                     self.execute_statement(then_stmt)
@@ -321,7 +351,7 @@ impl Interpreter {
                     Ok(Value::Null)
                 }
             }
-            Stmt::IfElse(condition, then_stmt, else_stmt) => {
+            Stmt::IfElse(condition, then_stmt, else_stmt, _) => {
                 let condition_value = self.evaluate(condition)?;
                 if self.is_truthy(&condition_value) {
                     self.execute_statement(then_stmt)
@@ -329,7 +359,7 @@ impl Interpreter {
                     self.execute_statement(else_stmt)
                 }
             }
-            Stmt::While(condition, body) => {
+            Stmt::While(condition, body, _) => {
                 let mut last_value = Value::Null;
                 
                 loop {
@@ -356,7 +386,7 @@ impl Interpreter {
                 
                 Ok(last_value)
             }
-            Stmt::DoWhile(body, condition) => {
+            Stmt::DoWhile(body, condition, _) => {
                 let mut last_value = Value::Null;
                 
                 // Do-while executa o corpo pelo menos uma vez
@@ -385,30 +415,36 @@ impl Interpreter {
                 
                 Ok(last_value)
             }
-            Stmt::Break => {
+            Stmt::Break(_) => {
                 Err(DryadError::new(3010, "break"))
             }
-            Stmt::Continue => {
+            Stmt::Continue(_) => {
                 Err(DryadError::new(3011, "continue"))
             }
-            Stmt::For(init, condition, update, body) => {
+            Stmt::For(init, condition, update, body, _) => {
                 self.execute_for_loop(init, condition, update, body)
             }
-            Stmt::ForEach(var_name, iterable, body) => {
+            Stmt::ForEach(var_name, iterable, body, _) => {
                 self.execute_foreach_loop(var_name, iterable, body)
             }
-            Stmt::Try(try_block, catch_clause, finally_block) => {
+            Stmt::Try(try_block, catch_clause, finally_block, _) => {
                 self.execute_try_catch_finally(try_block, catch_clause, finally_block)
             }
-            Stmt::Throw(expr) => {
+            Stmt::Throw(expr, location) => {
                 let value = self.evaluate(expr)?;
                 let exception_msg = match value {
                     Value::String(s) => s,
                     _ => value.to_string(),
                 };
-                Err(DryadError::new(3020, &exception_msg)) // Código específico para exceções lançadas
+                Err(DryadError::Runtime {
+                    code: 3020,
+                    message: exception_msg,
+                    location: location.clone(),
+                    stack_trace: self.current_stack_trace.clone(),
+                    debug_context: None,
+                })
             }
-            Stmt::FunctionDeclaration(name, params, body) => {
+            Stmt::FunctionDeclaration(name, params, body, _) => {
                 let function = Value::Function {
                     name: name.clone(),
                     params: params.clone(),
@@ -417,7 +453,7 @@ impl Interpreter {
                 self.variables.insert(name.clone(), function);
                 Ok(Value::Null)
             }
-            Stmt::AsyncFunctionDeclaration(name, params, body) => {
+            Stmt::AsyncFunctionDeclaration(name, params, body, _) => {
                 let async_function = Value::AsyncFunction {
                     name: name.clone(),
                     params: params.clone(),
@@ -426,7 +462,7 @@ impl Interpreter {
                 self.variables.insert(name.clone(), async_function);
                 Ok(Value::Null)
             }
-            Stmt::ThreadFunctionDeclaration(name, params, body) => {
+            Stmt::ThreadFunctionDeclaration(name, params, body, _) => {
                 let thread_function = Value::ThreadFunction {
                     name: name.clone(),
                     params: params.clone(),
@@ -435,7 +471,7 @@ impl Interpreter {
                 self.variables.insert(name.clone(), thread_function);
                 Ok(Value::Null)
             }
-            Stmt::ClassDeclaration(name, parent, members) => {
+            Stmt::ClassDeclaration(name, parent, members, _) => {
                 let mut methods = HashMap::new();
                 let mut properties = HashMap::new();
                 
@@ -447,7 +483,7 @@ impl Interpreter {
                                 visibility: visibility.clone(),
                                 is_static: *is_static,
                                 params: params.clone(),
-                                body: (**body).clone(),
+                                body: *(*body).clone(),
                             };
                             methods.insert(method_name.clone(), method);
                         }
@@ -458,13 +494,13 @@ impl Interpreter {
                                 visibility: visibility.clone(),
                                 is_static: *is_static,
                                 params: params.clone(),
-                                body: (**body).clone(),
+                                body: *(*body).clone(),
                             };
                             methods.insert(method_name.clone(), method);
                         }
                         ClassMember::Property(visibility, is_static, prop_name, default_value) => {
                             let default_val = match default_value {
-                                Some(expr) => Some(self.evaluate(expr)?),
+                                Some(expr) => Some(self.evaluate(&expr)?),
                                 None => None,
                             };
                             let property = ClassProperty {
@@ -488,7 +524,7 @@ impl Interpreter {
                 self.variables.insert(name.clone(), class); // Também disponível como variável
                 Ok(Value::Null)
             }
-            Stmt::Return(expr) => {
+            Stmt::Return(expr, _) => {
                 let value = match expr {
                     Some(e) => self.evaluate(e)?,
                     None => Value::Null,
@@ -514,71 +550,75 @@ impl Interpreter {
                     Value::Object { .. } => Err(DryadError::new(3021, &format!("RETURN_OTHER:{}", value.to_string()))),
                 }
             }
-            Stmt::Export(stmt) => {
+            Stmt::Export(stmt, _) => {
                 // Por enquanto, simplesmente executa o statement interno
                 // Em uma implementação completa, isto seria registrado como exportação
                 self.execute_statement(stmt)
             }
-            Stmt::Use(module_path) => {
+            Stmt::Use(module_path, _) => {
                 // Importa o módulo especificado
                 self.import_module(module_path)
+            }
+            Stmt::Import(kind, module_path, _) => {
+                // Importa o módulo com diferentes estratégias
+                self.import_module_with_kind(kind, module_path)
             }
         }
     }
 
     pub fn evaluate(&mut self, expr: &Expr) -> Result<Value, DryadError> {
         match expr {
-            Expr::Literal(literal) => self.eval_literal(literal),
-            Expr::Variable(name) => self.eval_variable(name),
-            Expr::Binary(left, operator, right) => {
+            Expr::Literal(literal, _) => self.eval_literal(literal),
+            Expr::Variable(name, _) => self.eval_variable(name),
+            Expr::Binary(left, operator, right, _) => {
                 self.eval_binary(left, operator, right)
             }
-            Expr::Unary(operator, operand) => {
+            Expr::Unary(operator, operand, _) => {
                 self.eval_unary(operator, operand)
             }
-            Expr::Call(func_expr, args) => self.eval_call(func_expr, args),
-            Expr::PostIncrement(expr) => self.eval_post_increment(expr),
-            Expr::PostDecrement(expr) => self.eval_post_decrement(expr),
-            Expr::PreIncrement(expr) => self.eval_pre_increment(expr),
-            Expr::PreDecrement(expr) => self.eval_pre_decrement(expr),
-            Expr::Array(elements) => self.eval_array(elements),
-            Expr::Tuple(elements) => self.eval_tuple(elements),
-            Expr::Index(array_expr, index_expr) => self.eval_index(array_expr, index_expr),
-            Expr::TupleAccess(tuple_expr, index) => self.eval_tuple_access(tuple_expr, *index),
-            Expr::Lambda(params, body) => {
+            Expr::Call(func_expr, args, location) => self.eval_call(func_expr, args, location),
+            Expr::PostIncrement(expr, _) => self.eval_post_increment(expr),
+            Expr::PostDecrement(expr, _) => self.eval_post_decrement(expr),
+            Expr::PreIncrement(expr, _) => self.eval_pre_increment(expr),
+            Expr::PreDecrement(expr, _) => self.eval_pre_decrement(expr),
+            Expr::Array(elements, _) => self.eval_array(elements),
+            Expr::Tuple(elements, _) => self.eval_tuple(elements),
+            Expr::Index(array_expr, index_expr, _) => self.eval_index(array_expr, index_expr),
+            Expr::TupleAccess(tuple_expr, index, _) => self.eval_tuple_access(tuple_expr, *index),
+            Expr::Lambda(params, body, _) => {
                 Ok(Value::Lambda {
                     params: params.clone(),
                     body: *body.clone(),
                     closure: self.variables.clone(), // Captura o escopo atual
                 })
             }
-            Expr::This => {
+            Expr::This(_) => {
                 if let Some(instance) = &self.current_instance {
                     Ok(instance.clone())
                 } else {
                     Err(DryadError::new(3022, "'this' usado fora do contexto de uma instância"))
                 }
             }
-            Expr::Super => {
+            Expr::Super(_) => {
                 // Para implementar super, precisaríamos do contexto da classe pai
                 // Por agora, retorna erro
                 Err(DryadError::new(3023, "'super' ainda não implementado"))
             }
-            Expr::MethodCall(object_expr, method_name, args) => {
+            Expr::MethodCall(object_expr, method_name, args, _) => {
                 self.eval_method_call(object_expr, method_name, args)
             }
-            Expr::PropertyAccess(object_expr, property_name) => {
+            Expr::PropertyAccess(object_expr, property_name, _) => {
                 self.eval_property_access(object_expr, property_name)
             }
-            Expr::ClassInstantiation(class_name, args) => {
-                self.eval_class_instantiation(class_name, args)
+            Expr::ClassInstantiation(class_name, args, location) => {
+                self.eval_class_instantiation(class_name, args, location)
             }
-            Expr::ObjectLiteral(properties) => {
+            Expr::ObjectLiteral(properties, _) => {
                 self.eval_object_literal(properties)
             }
-            Expr::Await(expr) => self.eval_await(expr),
-            Expr::ThreadCall(func_expr, args) => self.eval_thread_call(func_expr, args),
-            Expr::MutexCreation => self.eval_mutex_creation(),
+            Expr::Await(expr, _) => self.eval_await(expr),
+            Expr::ThreadCall(func_expr, args, _) => self.eval_thread_call(func_expr, args),
+            Expr::MutexCreation(_) => self.eval_mutex_creation(),
         }
     }
 
@@ -601,7 +641,7 @@ impl Interpreter {
         self.variables
             .get(name)
             .cloned()
-            .ok_or_else(|| DryadError::new(3001, &format!("Variável '{}' não definida", name)))
+            .ok_or_else(|| self.runtime_error(3001, &format!("Variável '{}' não definida", name)))
     }
 
     fn eval_binary(&mut self, left: &Expr, operator: &str, right: &Expr) -> Result<Value, DryadError> {
@@ -641,21 +681,21 @@ impl Interpreter {
         }
     }
 
-    fn eval_call(&mut self, func_expr: &Expr, args: &[Expr]) -> Result<Value, DryadError> {
+    fn eval_call(&mut self, func_expr: &Expr, args: &[Expr], location: &SourceLocation) -> Result<Value, DryadError> {
         // Se a expressão da função é uma variável simples, usar o caminho otimizado
-        if let Expr::Variable(name) = func_expr {
-            return self.eval_call_by_name(name, args);
+        if let Expr::Variable(name, _) = func_expr {
+            return self.eval_call_by_name(name, args, location);
         }
         
         // Para expressões complexas (como lambdas imediatas), avaliar a expressão primeiro
         let function_value = self.evaluate(func_expr)?;
         
         match function_value {
-            Value::Function { name: _, params, body } => {
-                self.call_user_function(params, body, args)
+            Value::Function { name, params, body } => {
+                self.call_user_function(name, params, body, args, location)
             }
             Value::Lambda { params, body, closure } => {
-                self.call_lambda(params, body, closure, args)
+                self.call_lambda(params, body, closure, args, location)
             }
             _ => {
                 Err(DryadError::new(3003, "Expressão não é uma função"))
@@ -663,10 +703,10 @@ impl Interpreter {
         }
     }
 
-    fn eval_call_by_name(&mut self, name: &str, args: &[Expr]) -> Result<Value, DryadError> {
+    fn eval_call_by_name(&mut self, name: &str, args: &[Expr], location: &SourceLocation) -> Result<Value, DryadError> {
         // Primeiro verificar se é uma classe (para instanciação)
         if self.classes.contains_key(name) {
-            return self.eval_class_instantiation(name, args);
+            return self.eval_class_instantiation(name, args, location);
         }
         
         // Segundo verificar se é uma função nativa do novo sistema modular
@@ -686,24 +726,15 @@ impl Interpreter {
         }
 
         match name {
-            "print" => {
-                // Implementação simples do print (fallback)
-                if !args.is_empty() {
-                    let arg_value = self.evaluate(&args[0])?;
-                    Ok(Value::String(arg_value.to_string()))
-                } else {
-                    Ok(Value::String("".to_string()))
-                }
-            }
             _ => {
                 // Verificar se é uma função definida pelo usuário
                 if let Some(function_value) = self.variables.get(name).cloned() {
                     match function_value {
                         Value::Function { name: _, params, body } => {
-                            self.call_user_function(params, body, args)
+                            self.call_user_function(name.to_string(), params, body, args, location)
                         }
                         Value::Lambda { params, body, closure } => {
-                            self.call_lambda(params, body, closure, args)
+                            self.call_lambda(params, body, closure, args, location)
                         }
                         _ => {
                             Err(DryadError::new(3003, &format!("'{}' não é uma função", name)))
@@ -716,10 +747,10 @@ impl Interpreter {
         }
     }
 
-    fn call_user_function(&mut self, params: Vec<String>, body: Stmt, args: &[Expr]) -> Result<Value, DryadError> {
+    fn call_user_function(&mut self, function_name: String, params: Vec<String>, body: Stmt, args: &[Expr], location: &SourceLocation) -> Result<Value, DryadError> {
         // Verificar número de argumentos
         if args.len() != params.len() {
-            return Err(DryadError::new(3004, &format!(
+            return Err(self.runtime_error(3004, &format!(
                 "Número incorreto de argumentos: esperado {}, encontrado {}",
                 params.len(),
                 args.len()
@@ -728,6 +759,10 @@ impl Interpreter {
         
         // Salvar estado atual das variáveis (para escopo)
         let saved_variables = self.variables.clone();
+        
+        // Push stack frame for function call
+        let frame = StackFrame::new(function_name.clone(), location.clone());
+        self.current_stack_trace.push_frame(frame);
         
         // Avaliar argumentos e criar parâmetros
         for (i, param) in params.iter().enumerate() {
@@ -768,13 +803,16 @@ impl Interpreter {
             }
         };
         
+        // Pop stack frame
+        self.current_stack_trace.frames.pop();
+        
         // Restaurar estado das variáveis
         self.variables = saved_variables;
         
-        result.or(Ok(Value::Null)) // Se não teve return explícito, retorna null
+        result
     }
 
-    fn call_lambda(&mut self, params: Vec<String>, body: Expr, closure: HashMap<String, Value>, args: &[Expr]) -> Result<Value, DryadError> {
+    fn call_lambda(&mut self, params: Vec<String>, body: Expr, closure: HashMap<String, Value>, args: &[Expr], location: &SourceLocation) -> Result<Value, DryadError> {
         // Verificar número de argumentos
         if args.len() != params.len() {
             return Err(DryadError::new(3004, &format!(
@@ -787,13 +825,18 @@ impl Interpreter {
         // Salvar estado atual das variáveis
         let saved_variables = self.variables.clone();
         
+        // Avaliar argumentos NO CONTEXTO ATUAL antes de mudar o escopo
+        let mut evaluated_args = Vec::new();
+        for arg in args {
+            evaluated_args.push(self.evaluate(arg)?);
+        }
+        
         // Restaurar o closure (escopo onde a lambda foi criada)
         self.variables = closure;
         
-        // Avaliar argumentos e criar parâmetros (sobrescreve no escopo da lambda)
+        // Criar parâmetros com os valores já avaliados
         for (i, param) in params.iter().enumerate() {
-            let arg_value = self.evaluate(&args[i])?;
-            self.variables.insert(param.clone(), arg_value);
+            self.variables.insert(param.clone(), evaluated_args[i].clone());
         }
         
         // Executar corpo da lambda (é uma expressão)
@@ -899,7 +942,7 @@ impl Interpreter {
 
     fn eval_post_increment(&mut self, expr: &Expr) -> Result<Value, DryadError> {
         // Para x++: retorna o valor atual e depois incrementa
-        if let Expr::Variable(name) = expr {
+        if let Expr::Variable(name, _) = expr {
             let current_value = self.eval_variable(name)?;
             match current_value {
                 Value::Number(n) => {
@@ -917,7 +960,7 @@ impl Interpreter {
 
     fn eval_post_decrement(&mut self, expr: &Expr) -> Result<Value, DryadError> {
         // Para x--: retorna o valor atual e depois decrementa
-        if let Expr::Variable(name) = expr {
+        if let Expr::Variable(name, _) = expr {
             let current_value = self.eval_variable(name)?;
             match current_value {
                 Value::Number(n) => {
@@ -935,7 +978,7 @@ impl Interpreter {
 
     fn eval_pre_increment(&mut self, expr: &Expr) -> Result<Value, DryadError> {
         // Para ++x: incrementa primeiro e retorna o novo valor
-        if let Expr::Variable(name) = expr {
+        if let Expr::Variable(name, _) = expr {
             let current_value = self.eval_variable(name)?;
             match current_value {
                 Value::Number(n) => {
@@ -954,7 +997,7 @@ impl Interpreter {
 
     fn eval_pre_decrement(&mut self, expr: &Expr) -> Result<Value, DryadError> {
         // Para --x: decrementa primeiro e retorna o novo valor
-        if let Expr::Variable(name) = expr {
+        if let Expr::Variable(name, _) = expr {
             let current_value = self.eval_variable(name)?;
             match current_value {
                 Value::Number(n) => {
@@ -1141,7 +1184,7 @@ impl Interpreter {
         // Execute todas as declarações no bloco
         for stmt in statements {
             // Se é uma VarDeclaration, marca como declarada no bloco
-            if let Stmt::VarDeclaration(name, _) = stmt {
+            if let Stmt::VarDeclaration(name, _, _) = stmt {
                 declared_in_block.insert(name.clone());
             }
             last_value = self.execute_statement(stmt)?;
@@ -1686,6 +1729,52 @@ impl Interpreter {
                     self.current_instance = saved_instance;
                     
                     result
+                } else if let Some(func_value) = properties.get(method_name) {
+                    // Try to call it as a function from properties (for namespace imports)
+                    match func_value {
+                        Value::Function { name: _name, params, body } => {
+                            // Evaluate arguments
+                            let mut arg_values = Vec::new();
+                            for arg in args {
+                                arg_values.push(self.evaluate(arg)?);
+                            }
+                            
+                            // Check parameter count
+                            if arg_values.len() != params.len() {
+                                return Err(DryadError::new(3025, &format!(
+                                    "Função '{}' espera {} argumentos, mas recebeu {}",
+                                    method_name, params.len(), arg_values.len()
+                                )));
+                            }
+                            
+                            // Save current state
+                            let saved_vars = self.variables.clone();
+                            
+                            // Bind parameters
+                            for (param, value) in params.iter().zip(arg_values.iter()) {
+                                self.variables.insert(param.clone(), value.clone());
+                            }
+                            
+                            // Execute function body
+                            let result = match self.execute_statement(body) {
+                                Ok(value) => Ok(value),
+                                Err(e) => {
+                                    // Check if it's a return value
+                                    if e.code() == 3021 {
+                                        self.parse_return_value(e.message())
+                                    } else {
+                                        Err(e)
+                                    }
+                                }
+                            };
+                            
+                            // Restore state
+                            self.variables = saved_vars;
+                            
+                            result
+                        }
+                        _ => Err(DryadError::new(3026, &format!("Propriedade '{}' não é uma função", method_name)))
+                    }
                 } else {
                     Err(DryadError::new(3026, &format!("Método '{}' não encontrado no objeto", method_name)))
                 }
@@ -1761,7 +1850,7 @@ impl Interpreter {
         }
     }
     
-    fn eval_class_instantiation(&mut self, class_name: &str, args: &[Expr]) -> Result<Value, DryadError> {
+    fn eval_class_instantiation(&mut self, class_name: &str, args: &[Expr], location: &SourceLocation) -> Result<Value, DryadError> {
         // Check if it's a class call or regular function call
         if let Some(Value::Class { methods, properties, .. }) = self.classes.get(class_name).cloned() {
             // It's a class instantiation
@@ -1846,7 +1935,7 @@ impl Interpreter {
             Ok(instance)
         } else {
             // Not a class, treat as regular function call
-            self.eval_call_by_name(class_name, args)
+            self.eval_call_by_name(class_name, args, location)
         }
     }
 
@@ -1915,7 +2004,7 @@ impl Interpreter {
     }
 
     fn eval_thread_call(&mut self, func_expr: &Expr, args: &[Expr]) -> Result<Value, DryadError> {
-        use std::sync::Arc;
+        
         use std::thread;
         
         let function = self.evaluate(func_expr)?;
@@ -1980,16 +2069,12 @@ impl Interpreter {
         })
     }
 
-    fn import_module(&mut self, module_path: &str) -> Result<Value, DryadError> {
-        println!("Importando módulo: {}", module_path);
-        
+    pub fn import_module(&mut self, module_path: &str) -> Result<Value, DryadError> {
         // 1. Resolver o caminho do módulo
         let resolved_path = self.resolve_module_path(module_path)?;
-        println!("Caminho resolvido: {:?}", resolved_path);
         
         // 2. Verificar se o módulo já foi importado
         if self.imported_modules.contains_key(&resolved_path.to_string_lossy().to_string()) {
-            println!("Módulo já importado: {}", resolved_path.display());
             return self.apply_imported_module(&resolved_path.to_string_lossy().to_string());
         }
         
@@ -2005,7 +2090,7 @@ impl Interpreter {
         loop {
             match lexer.next_token() {
                 Ok(token) => {
-                    let is_eof = matches!(token, dryad_lexer::token::Token::Eof);
+                    let is_eof = matches!(token.token, dryad_lexer::token::Token::Eof);
                     tokens.push(token);
                     if is_eof {
                         break;
@@ -2068,17 +2153,20 @@ impl Interpreter {
         let oaklock: JsonValue = serde_json::from_str(&oaklock_content)
             .map_err(|e| DryadError::new(3007, &format!("Erro ao parsear oaklock.json: {}", e)))?;
         
-        // Parsear alias do tipo "matematica-utils/matematica"
+        // Parsear alias do tipo "pacote/módulo" ou "pacote/subdir/módulo"
+        // Exemplos: "matematica-utils/matematica", "greenleaf/math/arrays"
         let parts: Vec<&str> = module_alias.split('/').collect();
-        if parts.len() != 2 {
+        if parts.is_empty() {
             return Err(DryadError::new(3008, &format!(
-                "Alias de módulo inválido: '{}'. Esperado formato 'pacote/módulo'", 
+                "Alias de módulo inválido: '{}'. Esperado formato 'pacote/módulo' ou 'pacote/subdir/módulo'", 
                 module_alias
             )));
         }
         
         let package_name = parts[0];
-        let module_name = parts[1];
+        // O resto é o caminho do módulo dentro do pacote
+        let module_path_parts = &parts[1..];
+        let module_name = module_path_parts.join("/");
         
         // Procurar no oaklock.json
         let modules = oaklock.get("modules")
@@ -2090,7 +2178,7 @@ impl Interpreter {
         let paths = package.get("paths")
             .ok_or_else(|| DryadError::new(3011, &format!("Seção 'paths' não encontrada para pacote '{}'", package_name)))?;
         
-        let module_path = paths.get(module_name)
+        let module_path = paths.get(&module_name)
             .ok_or_else(|| DryadError::new(3012, &format!("Módulo '{}' não encontrado no pacote '{}'", module_name, package_name)))?
             .as_str()
             .ok_or_else(|| DryadError::new(3013, &format!("Caminho inválido para módulo '{}/{}'", package_name, module_name)))?;
@@ -2112,23 +2200,23 @@ impl Interpreter {
         
         for stmt in &program.statements {
             match stmt {
-                Stmt::Export(exported_stmt) => {
+                Stmt::Export(exported_stmt, _) => {
                     // Executar a declaração exportada
                     self.execute_statement(exported_stmt)?;
                     
                     // Capturar o símbolo exportado
                     match exported_stmt.as_ref() {
-                        Stmt::VarDeclaration(name, _) => {
+                        Stmt::VarDeclaration(name, _, _) => {
                             if let Some(value) = self.variables.get(name) {
                                 exported_symbols.insert(name.clone(), value.clone());
                             }
                         },
-                        Stmt::FunctionDeclaration(name, _, _) => {
+                        Stmt::FunctionDeclaration(name, _, _, _) => {
                             if let Some(value) = self.variables.get(name) {
                                 exported_symbols.insert(name.clone(), value.clone());
                             }
                         },
-                        Stmt::ClassDeclaration(name, _, _) => {
+                        Stmt::ClassDeclaration(name, _, _, _) => {
                             if let Some(value) = self.classes.get(name) {
                                 exported_symbols.insert(name.clone(), value.clone());
                             }
@@ -2168,11 +2256,94 @@ impl Interpreter {
                 }
             }
             
-            println!("Módulo '{}' importado com sucesso! {} símbolos importados.", 
-                     module_key, exported_symbols.len());
             Ok(Value::Null)
         } else {
             Err(DryadError::new(3014, &format!("Módulo '{}' não encontrado nos módulos importados", module_key)))
+        }
+    }
+
+    pub fn import_module_with_kind(&mut self, kind: &ImportKind, module_path: &str) -> Result<Value, DryadError> {        
+        // 1. Resolver o caminho do módulo
+        let resolved_path = self.resolve_module_path(module_path)?;
+        
+        // 2. Carregar/executar módulo se ainda não foi
+        let module_key = resolved_path.to_string_lossy().to_string();
+        if !self.imported_modules.contains_key(&module_key) {
+            // Carregar e executar o módulo pela primeira vez
+            let source_code = fs::read_to_string(&resolved_path)
+                .map_err(|e| DryadError::new(3001, &format!("Erro ao ler módulo '{}': {}", resolved_path.display(), e)))?;
+            
+            let mut lexer = dryad_lexer::lexer::Lexer::new(&source_code);
+            let mut tokens = Vec::new();
+            
+            loop {
+                match lexer.next_token() {
+                    Ok(token) => {
+                        let is_eof = matches!(token.token, dryad_lexer::token::Token::Eof);
+                        tokens.push(token);
+                        if is_eof {
+                            break;
+                        }
+                    },
+                    Err(e) => return Err(DryadError::new(3002, &format!("Erro de lexing no módulo '{}': {:?}", resolved_path.display(), e)))
+                }
+            }
+            
+            let mut parser = dryad_parser::parser::Parser::new(tokens);
+            let program = parser.parse()
+                .map_err(|e| DryadError::new(3003, &format!("Erro de parsing no módulo '{}': {:?}", resolved_path.display(), e)))?;
+            
+            let exported_symbols = self.execute_module_and_capture_exports(&program, &resolved_path)?;
+            self.imported_modules.insert(module_key.clone(), exported_symbols);
+        }
+        
+        // 3. Aplicar importações de acordo com o tipo
+        match kind {
+            ImportKind::SideEffect => {
+                // import "module"; - apenas executa o módulo, não importa símbolos
+                Ok(Value::Null)
+            },
+            ImportKind::Named(names) => {
+                // import { x, y } from "module"; - importa apenas símbolos específicos
+                if let Some(exported_symbols) = self.imported_modules.get(&module_key) {
+                    for name in names {
+                        if let Some(value) = exported_symbols.get(name) {
+                            match value {
+                                Value::Class { .. } => {
+                                    self.classes.insert(name.clone(), value.clone());
+                                    self.variables.insert(name.clone(), value.clone());
+                                },
+                                _ => {
+                                    self.variables.insert(name.clone(), value.clone());
+                                }
+                            }
+                        } else {
+                            return Err(DryadError::new(3015, &format!(
+                                "Símbolo '{}' não encontrado nas exportações do módulo '{}'", 
+                                name, module_key
+                            )));
+                        }
+                    }
+                    Ok(Value::Null)
+                } else {
+                    Err(DryadError::new(3014, &format!("Módulo '{}' não encontrado", module_key)))
+                }
+            },
+            ImportKind::Namespace(namespace) => {
+                // import * as name from "module"; - importa tudo sob um namespace
+                if let Some(exported_symbols) = self.imported_modules.get(&module_key) {
+                    // Criar um objeto com todos os exports
+                    let namespace_obj = Value::Object {
+                        properties: exported_symbols.clone(),
+                        methods: HashMap::new(),
+                    };
+                    
+                    self.variables.insert(namespace.clone(), namespace_obj);
+                    Ok(Value::Null)
+                } else {
+                    Err(DryadError::new(3014, &format!("Módulo '{}' não encontrado", module_key)))
+                }
+            }
         }
     }
 
@@ -2206,7 +2377,7 @@ impl Interpreter {
     fn execute_index_assignment(&mut self, array_expr: &Expr, index_value: Value, value: Value) -> Result<Value, DryadError> {
         // For now, we'll handle Variable expressions (like HashMap[key] = value)
         match array_expr {
-            Expr::Variable(var_name) => {
+            Expr::Variable(var_name, _) => {
                 if let Some(array_val) = self.variables.get(var_name).cloned() {
                     match array_val {
                         Value::Array(mut elements) => {

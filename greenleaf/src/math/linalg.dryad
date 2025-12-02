@@ -1,0 +1,330 @@
+// ===================================================
+// GREENLEAF - Álgebra Linear (SciPy linalg-like)
+// ===================================================
+// 
+// Implementação básica de operações de álgebra linear
+// Inspirado em numpy.linalg e scipy.linalg
+//
+// Funcionalidades:
+// - Operações matriciais
+// - Determinante
+// - Inversa de matriz
+// - Solução de sistemas lineares
+// - Decomposições básicas
+//
+// ===================================================
+
+// Multiplicação de matrizes
+export function matmul(A, B) {
+    // A: m x n, B: n x p -> resultado: m x p
+    if (A.shape.length != 2 || B.shape.length != 2) {
+        print("Erro: Matrizes devem ser 2D");
+        return null;
+    }
+    
+    let m = A.shape[0];
+    let n = A.shape[1];
+    let p = B.shape[1];
+    
+    if (n != B.shape[0]) {
+        print("Erro: Dimensões incompatíveis para multiplicação");
+        return null;
+    }
+    
+    let result = [];
+    
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < p; j++) {
+            let sum = 0;
+            for (let k = 0; k < n; k++) {
+                sum = sum + (A.data[i * n + k] * B.data[k * p + j]);
+            }
+            result = result + [sum];
+        }
+    }
+    
+    return new Array(result, [m, p]);
+}
+
+// Determinante de matriz 2x2 ou 3x3
+export function det(matrix) {
+    if (matrix.shape.length != 2 || matrix.shape[0] != matrix.shape[1]) {
+        print("Erro: Matriz deve ser quadrada");
+        return 0;
+    }
+    
+    let n = matrix.shape[0];
+    
+    if (n == 2) {
+        // det = ad - bc
+        let a = matrix.data[0];
+        let b = matrix.data[1];
+        let c = matrix.data[2];
+        let d = matrix.data[3];
+        return a * d - b * c;
+    }
+    
+    if (n == 3) {
+        // Regra de Sarrus
+        let m = matrix.data;
+        let det_val = m[0] * m[4] * m[8] +
+                      m[1] * m[5] * m[6] +
+                      m[2] * m[3] * m[7] -
+                      m[2] * m[4] * m[6] -
+                      m[1] * m[3] * m[8] -
+                      m[0] * m[5] * m[7];
+        return det_val;
+    }
+    
+    print("Erro: Determinante implementado apenas para 2x2 e 3x3");
+    return 0;
+}
+
+// Inversa de matriz 2x2
+export function inv(matrix) {
+    if (matrix.shape.length != 2 || matrix.shape[0] != matrix.shape[1]) {
+        print("Erro: Matriz deve ser quadrada");
+        return null;
+    }
+    
+    let n = matrix.shape[0];
+    
+    if (n == 2) {
+        let det_val = det(matrix);
+        
+        if (det_val == 0) {
+            print("Erro: Matriz singular (determinante = 0)");
+            return null;
+        }
+        
+        let a = matrix.data[0];
+        let b = matrix.data[1];
+        let c = matrix.data[2];
+        let d = matrix.data[3];
+        
+        let inv_data = [
+            d / det_val,
+            -b / det_val,
+            -c / det_val,
+            a / det_val
+        ];
+        
+        return new Array(inv_data, [2, 2]);
+    }
+    
+    print("Erro: Inversa implementada apenas para 2x2");
+    return null;
+}
+
+// Resolver sistema linear Ax = b (usando eliminação gaussiana simplificada)
+export function solve(A, b) {
+    if (A.shape.length != 2 || A.shape[0] != A.shape[1]) {
+        print("Erro: Matriz A deve ser quadrada");
+        return null;
+    }
+    
+    let n = A.shape[0];
+    
+    if (b.data.length != n) {
+        print("Erro: Vetor b deve ter tamanho compatível");
+        return null;
+    }
+    
+    // Para matriz 2x2, usar método direto
+    if (n == 2) {
+        let det_val = det(A);
+        
+        if (det_val == 0) {
+            print("Erro: Sistema sem solução única");
+            return null;
+        }
+        
+        // Regra de Cramer
+        let a11 = A.data[0];
+        let a12 = A.data[1];
+        let a21 = A.data[2];
+        let a22 = A.data[3];
+        let b1 = b.data[0];
+        let b2 = b.data[1];
+        
+        let x1 = (b1 * a22 - b2 * a12) / det_val;
+        let x2 = (a11 * b2 - a21 * b1) / det_val;
+        
+        return new Array([x1, x2], [2]);
+    }
+    
+    print("Erro: Solve implementado apenas para 2x2");
+    return null;
+}
+
+// Norma de vetor (L2)
+export function norm(vector) {
+    let sum_sq = 0;
+    
+    for (let i = 0; i < vector.data.length; i++) {
+        sum_sq = sum_sq + (vector.data[i] * vector.data[i]);
+    }
+    
+    // Aproximação de raiz quadrada
+    let x = sum_sq / 2;
+    let prev = 0;
+    
+    while (x != prev) {
+        prev = x;
+        x = (x + sum_sq / x) / 2;
+        
+        let diff = x - prev;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        if (diff < 0.0001) {
+            break;
+        }
+    }
+    
+    return x;
+}
+
+// Traço de matriz (soma diagonal)
+export function trace(matrix) {
+    if (matrix.shape.length != 2 || matrix.shape[0] != matrix.shape[1]) {
+        print("Erro: Matriz deve ser quadrada");
+        return 0;
+    }
+    
+    let n = matrix.shape[0];
+    let tr = 0;
+    
+    for (let i = 0; i < n; i++) {
+        tr = tr + matrix.data[i * n + i];
+    }
+    
+    return tr;
+}
+
+// Produto externo (outer product)
+export function outer(a, b) {
+    let m = a.data.length;
+    let n = b.data.length;
+    let result = [];
+    
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+            result = result + [a.data[i] * b.data[j]];
+        }
+    }
+    
+    return new Array(result, [m, n]);
+}
+
+// Normalizar vetor
+export function normalize(vector) {
+    let n = norm(vector);
+    
+    if (n == 0) {
+        return vector;
+    }
+    
+    let normalized = [];
+    for (let i = 0; i < vector.data.length; i++) {
+        normalized = normalized + [vector.data[i] / n];
+    }
+    
+    return new Array(normalized, vector.shape);
+}
+
+// Distância euclidiana entre vetores
+export function distance(a, b) {
+    if (a.data.length != b.data.length) {
+        print("Erro: Vetores devem ter mesmo tamanho");
+        return 0;
+    }
+    
+    let sum_sq = 0;
+    
+    for (let i = 0; i < a.data.length; i++) {
+        let diff = a.data[i] - b.data[i];
+        sum_sq = sum_sq + (diff * diff);
+    }
+    
+    // Raiz quadrada
+    let x = sum_sq / 2;
+    let prev = 0;
+    
+    while (x != prev) {
+        prev = x;
+        x = (x + sum_sq / x) / 2;
+        
+        let diff_val = x - prev;
+        if (diff_val < 0) {
+            diff_val = -diff_val;
+        }
+        if (diff_val < 0.0001) {
+            break;
+        }
+    }
+    
+    return x;
+}
+
+// Produto de Kronecker (simplificado)
+export function kron(A, B) {
+    if (A.shape.length != 2 || B.shape.length != 2) {
+        print("Erro: Ambas devem ser matrizes 2D");
+        return null;
+    }
+    
+    let m1 = A.shape[0];
+    let n1 = A.shape[1];
+    let m2 = B.shape[0];
+    let n2 = B.shape[1];
+    
+    let result = [];
+    
+    for (let i = 0; i < m1; i++) {
+        for (let k = 0; k < m2; k++) {
+            for (let j = 0; j < n1; j++) {
+                for (let l = 0; l < n2; l++) {
+                    result = result + [A.data[i * n1 + j] * B.data[k * n2 + l]];
+                }
+            }
+        }
+    }
+    
+    return new Array(result, [m1 * m2, n1 * n2]);
+}
+
+// Matriz identidade
+export function identity(n) {
+    let data = [];
+    
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            if (i == j) {
+                data = data + [1];
+            } else {
+                data = data + [0];
+            }
+        }
+    }
+    
+    return new Array(data, [n, n]);
+}
+
+// Matriz diagonal
+export function diag(values) {
+    let n = values.data.length;
+    let data = [];
+    
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            if (i == j) {
+                data = data + [values.data[i]];
+            } else {
+                data = data + [0];
+            }
+        }
+    }
+    
+    return new Array(data, [n, n]);
+}

@@ -1,16 +1,17 @@
 // crates/dryad_runtime/tests/array_runtime_tests.rs
 use dryad_runtime::interpreter::{Interpreter, Value};
 use dryad_parser::{Parser, ast::Expr};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_expression(input: &str) -> Expr {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
+        let token = lexer.next_token().unwrap();
+        match token.token {
             Token::Eof => break,
-            token => tokens.push(token),
+            _ => tokens.push(token),
         }
     }
     
@@ -19,7 +20,7 @@ fn parse_expression(input: &str) -> Expr {
     
     // Pega a primeira declaração de variável e retorna sua expressão
     match &program.statements[0] {
-        dryad_parser::ast::Stmt::VarDeclaration(_, Some(expr)) => expr.clone(),
+        dryad_parser::ast::Stmt::VarDeclaration(_, Some(expr), _) => expr.clone(),
         _ => panic!("Esperado declaração de variável com expressão"),
     }
 }

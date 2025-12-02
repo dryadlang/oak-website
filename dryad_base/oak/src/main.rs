@@ -16,7 +16,7 @@ use dryad_parser::Parser as DryadParser;
 use dryad_runtime::Interpreter;
 
 // Registry configuration
-const DEFAULT_REGISTRY_URL: &str = "http://127.0.0.1:7800/api/registry";
+const DEFAULT_REGISTRY_URL: &str = "http://127.0.0.1:4000/api";
 const DEFAULT_WEB_URL: &str = "http://127.0.0.1:7800";
 
 #[derive(Parser)]
@@ -87,6 +87,17 @@ enum Commands {
         #[command(subcommand)]
         action: RegistryAction,
     },
+    /// Faz login no registry
+    Login {
+        /// Email do usuário
+        #[arg(short, long)]
+        email: Option<String>,
+        /// Senha do usuário
+        #[arg(short, long)]
+        password: Option<String>,
+    },
+    /// Faz logout do registry
+    Logout,
 }
 
 #[derive(Subcommand)]
@@ -333,7 +344,10 @@ async fn main() {
             }
         }
         Commands::Publish => {
-            println!("⚠️  Publicação será implementada em versões futuras");
+            if let Err(e) = publish_package().await {
+                eprintln!("Erro ao publicar pacote: {}", e);
+                std::process::exit(1);
+            }
         }
         Commands::Run { script } => {
             if let Err(e) = run_script(&script) {
@@ -368,6 +382,18 @@ async fn main() {
         Commands::Registry { action } => {
             if let Err(e) = handle_registry_command(action).await {
                 eprintln!("Erro no comando registry: {}", e);
+                std::process::exit(1);
+            }
+        }
+        Commands::Login { email, password } => {
+            if let Err(e) = login_to_registry(email, password).await {
+                eprintln!("Erro ao fazer login: {}", e);
+                std::process::exit(1);
+            }
+        }
+        Commands::Logout => {
+            if let Err(e) = logout_from_registry() {
+                eprintln!("Erro ao fazer logout: {}", e);
                 std::process::exit(1);
             }
         }
@@ -946,6 +972,19 @@ fn execute_dryad_file(file_path: &str, args: &[String], validate_only: bool) -> 
     
     let mut interpreter = Interpreter::new();
     
+    // Carregar módulos do oaklock.json se existir
+    if let Ok(oaklock) = load_oaklock() {
+        for (module_name, module_config) in &oaklock.modules {
+            for (alias, path) in &module_config.paths {
+                println!("📦 Carregando módulo: {} -> {}", alias, path);
+                match interpreter.import_module(path) {
+                    Ok(_) => println!("✅ Módulo '{}' carregado com sucesso", alias),
+                    Err(e) => eprintln!("⚠️  Erro ao carregar módulo '{}': {}", alias, e),
+                }
+            }
+        }
+    }
+    
     // Adicionar argumentos como variável global 'args'
     if !args.is_empty() {
         use dryad_runtime::Value;
@@ -1149,6 +1188,195 @@ fn install_simulated_package(pkg_name: &str, version: &str) -> Result<(), Box<dy
     
     // Criar estrutura baseada no nome do pacote
     match pkg_name {
+        "greenleaf" => {
+            // Copiar estrutura completa do Greenleaf
+            println!("  📦 Instalando Greenleaf - Biblioteca Matemática para Dryad");
+            
+            // Tentar copiar do diretório local primeiro (desenvolvimento)
+            let local_greenleaf = Path::new("../greenleaf");
+            if local_greenleaf.exists() {
+                println!("  📁 Copiando do diretório local...");
+                copy_dir_recursive(local_greenleaf, &pkg_dir)?;
+                println!("  ✓ Greenleaf copiado do diretório local");
+            } else {
+                // Criar estrutura mínima simulada
+                println!("  🔧 Criando estrutura simulada do Greenleaf...");
+                
+                let src_dir = pkg_dir.join("src");
+                let math_dir = src_dir.join("math");
+                let data_dir = src_dir.join("data");
+                let scientific_dir = src_dir.join("scientific");
+                let symbolic_dir = src_dir.join("symbolic");
+                
+                fs::create_dir_all(&math_dir)?;
+                fs::create_dir_all(&data_dir)?;
+                fs::create_dir_all(&scientific_dir)?;
+                fs::create_dir_all(&symbolic_dir)?;
+                
+                // lib.dryad
+                let lib_content = r#"// Greenleaf - Biblioteca Matemática para Dryad
+export let VERSION = "0.1.0";
+export let NAME = "Greenleaf";
+export let DESCRIPTION = "Biblioteca Matemática Unificada para Dryad";
+"#;
+                fs::write(src_dir.join("lib.dryad"), lib_content)?;
+                
+                // math/arrays.dryad (versão simplificada)
+                let arrays_content = r#"// Arrays básicos
+export function zeros(size) {
+    if (size == 0) {
+        return [];
+    }
+    if (size == 1) {
+        return [0];
+    }
+    if (size == 2) {
+        return [0, 0];
+    }
+    if (size == 3) {
+        return [0, 0, 0];
+    }
+    if (size == 4) {
+        return [0, 0, 0, 0];
+    }
+    if (size == 5) {
+        return [0, 0, 0, 0, 0];
+    }
+    // Para tamanhos maiores, retornar array vazio
+    return [];
+}
+
+export function ones(size) {
+    if (size == 0) {
+        return [];
+    }
+    if (size == 1) {
+        return [1];
+    }
+    if (size == 2) {
+        return [1, 1];
+    }
+    if (size == 3) {
+        return [1, 1, 1];
+    }
+    if (size == 4) {
+        return [1, 1, 1, 1];
+    }
+    if (size == 5) {
+        return [1, 1, 1, 1, 1];
+    }
+    return [];
+}
+
+export function arange(start, end, step) {
+    if (start >= end) {
+        return [];
+    }
+    if (start + step >= end) {
+        return [start];
+    }
+    if (start + step * 2 >= end) {
+        return [start, start + step];
+    }
+    if (start + step * 3 >= end) {
+        return [start, start + step, start + step * 2];
+    }
+    if (start + step * 4 >= end) {
+        return [start, start + step, start + step * 2, start + step * 3];
+    }
+    if (start + step * 5 >= end) {
+        return [start, start + step, start + step * 2, start + step * 3, start + step * 4];
+    }
+    // Para sequências maiores
+    return [start, start + step, start + step * 2, start + step * 3, start + step * 4, start + step * 5];
+}
+"#;
+                fs::write(math_dir.join("arrays.dryad"), arrays_content)?;
+                
+                // math/statistics.dryad
+                let stats_content = r#"// Estatísticas básicas
+export function sum(arr) {
+    let total = 0;
+    
+    if (arr[0] != null) {
+        total = total + arr[0];
+    }
+    if (arr[1] != null) {
+        total = total + arr[1];
+    }
+    if (arr[2] != null) {
+        total = total + arr[2];
+    }
+    if (arr[3] != null) {
+        total = total + arr[3];
+    }
+    if (arr[4] != null) {
+        total = total + arr[4];
+    }
+    
+    return total;
+}
+
+export function mean(arr) {
+    let soma = sum(arr);
+    let count = 0;
+    
+    // Contar elementos manualmente
+    if (arr[0] != null) {
+        count = count + 1;
+    }
+    if (arr[1] != null) {
+        count = count + 1;
+    }
+    if (arr[2] != null) {
+        count = count + 1;
+    }
+    if (arr[3] != null) {
+        count = count + 1;
+    }
+    if (arr[4] != null) {
+        count = count + 1;
+    }
+    
+    if (count == 0) {
+        return 0;
+    }
+    return soma / count;
+}
+"#;
+                fs::write(math_dir.join("statistics.dryad"), stats_content)?;
+                
+                // scientific/functions.dryad
+                let functions_content = r#"// Funções científicas
+export let PI = 3.141592653589793;
+export let E = 2.718281828459045;
+
+export function sin(x) {
+    return x - (x ** 3) / 6 + (x ** 5) / 120;
+}
+
+export function cos(x) {
+    return 1 - (x ** 2) / 2 + (x ** 4) / 24;
+}
+"#;
+                fs::write(scientific_dir.join("functions.dryad"), functions_content)?;
+                
+                println!("  ✓ Estrutura básica do Greenleaf criada");
+            }
+            
+            // Criar oaklibs.json
+            let package_config = serde_json::json!({
+                "name": "greenleaf",
+                "version": version,
+                "type": "library",
+                "main": "src/lib.dryad",
+                "description": "Biblioteca Matemática Unificada para Dryad"
+            });
+            
+            let package_config_path = pkg_dir.join("oaklibs.json");
+            fs::write(&package_config_path, serde_json::to_string_pretty(&package_config)?)?;
+        }
+        
         "matematica-utils" => {
             // Criar estrutura de biblioteca matemática
             let lib_dir = pkg_dir.join("lib");
@@ -1375,46 +1603,100 @@ export let VERSAO = "{}";
     Ok(())
 }
 
+// Função auxiliar para copiar diretório recursivamente
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if !dst.exists() {
+        fs::create_dir_all(dst)?;
+    }
+    
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let file_name = entry.file_name();
+        let dst_path = dst.join(&file_name);
+        
+        // Ignorar diretórios e arquivos que não devemos copiar
+        if let Some(name) = file_name.to_str() {
+            if name.starts_with('.') || name == "target" || name == "node_modules" || name == "oak_modules" {
+                continue;
+            }
+        }
+        
+        if src_path.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else {
+            fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    
+    Ok(())
+}
+
 fn scan_package_modules(pkg_dir: &Path, pkg_name: &str, module_paths: &mut HashMap<String, String>) -> Result<(), Box<dyn std::error::Error>> {
-    // Escanear lib/ se existir
-    let lib_dir = pkg_dir.join("lib");
-    if lib_dir.exists() {
-        for entry in fs::read_dir(&lib_dir)? {
+    // Função auxiliar para escanear recursivamente um diretório
+    fn scan_dir_recursive(dir: &Path, pkg_dir: &Path, pkg_name: &str, module_paths: &mut HashMap<String, String>) -> Result<(), Box<dyn std::error::Error>> {
+        for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
             
-            if path.extension().map_or(false, |ext| ext == "dryad") {
+            if path.is_dir() {
+                // Escanear subdiretórios recursivamente
+                if let Some(dir_name) = path.file_name().and_then(|n| n.to_str()) {
+                    // Ignorar diretórios ocultos, node_modules, target, etc.
+                    if !dir_name.starts_with('.') && dir_name != "node_modules" && dir_name != "target" && dir_name != "examples" && dir_name != "tests" && dir_name != "manuals" {
+                        scan_dir_recursive(&path, pkg_dir, pkg_name, module_paths)?;
+                    }
+                }
+            } else if path.extension().map_or(false, |ext| ext == "dryad") {
                 if let Some(stem) = path.file_stem() {
-                    if let Some(module_name) = stem.to_str() {
-                        let relative_path = format!("./oak_modules/{}/lib/{}.dryad", pkg_name, module_name);
-                        module_paths.insert(module_name.to_string(), relative_path);
+                    if let Some(file_name) = stem.to_str() {
+                        // Construir caminho completo relativo ao pkg_dir
+                        let full_relative_path = path.strip_prefix(pkg_dir).ok()
+                            .and_then(|p| p.to_str())
+                            .unwrap_or("")
+                            .replace("\\", "/");
+                        
+                        // Remover extensão .dryad do caminho completo
+                        let path_without_ext = if full_relative_path.ends_with(".dryad") {
+                            &full_relative_path[..full_relative_path.len() - 6]
+                        } else {
+                            &full_relative_path
+                        };
+                        
+                        // O alias é o caminho sem src/ ou lib/ no início
+                        let module_alias = if path_without_ext.starts_with("src/") {
+                            path_without_ext[4..].to_string()
+                        } else if path_without_ext.starts_with("lib/") {
+                            path_without_ext[4..].to_string()
+                        } else {
+                            path_without_ext.to_string()
+                        };
+                        
+                        // O caminho completo inclui oak_modules/pacote/ + caminho do arquivo
+                        let full_path = format!("./oak_modules/{}/{}", pkg_name, full_relative_path);
+                        module_paths.insert(module_alias, full_path);
                     }
                 }
             }
         }
+        Ok(())
     }
     
-    // Escanear src/ se existir e lib/ não tiver módulos
+    // Primeiro tenta lib/
+    let lib_dir = pkg_dir.join("lib");
+    if lib_dir.exists() {
+        scan_dir_recursive(&lib_dir, pkg_dir, pkg_name, module_paths)?;
+    }
+    
+    // Se não encontrou em lib/, tenta src/
     if module_paths.is_empty() {
         let src_dir = pkg_dir.join("src");
         if src_dir.exists() {
-            for entry in fs::read_dir(&src_dir)? {
-                let entry = entry?;
-                let path = entry.path();
-                
-                if path.extension().map_or(false, |ext| ext == "dryad") {
-                    if let Some(stem) = path.file_stem() {
-                        if let Some(module_name) = stem.to_str() {
-                            let relative_path = format!("./oak_modules/{}/src/{}.dryad", pkg_name, module_name);
-                            module_paths.insert(module_name.to_string(), relative_path);
-                        }
-                    }
-                }
-            }
+            scan_dir_recursive(&src_dir, pkg_dir, pkg_name, module_paths)?;
         }
     }
     
-    // Escanear arquivos .dryad na raiz se não há módulos em lib/ ou src/
+    // Se ainda não encontrou, escaneia a raiz
     if module_paths.is_empty() {
         for entry in fs::read_dir(pkg_dir)? {
             let entry = entry?;
@@ -1453,7 +1735,7 @@ impl RegistryClient {
         let registry_url = self.config.get_registry_url(None)
             .ok_or("Registry URL não configurado")?;
             
-        let url = format!("{}/api/packages/{}", registry_url, name);
+        let url = format!("{}/packages/{}", registry_url, name);
         
         println!("🔍 Buscando pacote '{}' em {}", name, registry_url);
         
@@ -1663,5 +1945,282 @@ async fn handle_registry_command(action: RegistryAction) -> Result<(), Box<dyn s
         }
     }
     
+    Ok(())
+}
+async fn publish_package() -> Result<(), Box<dyn std::error::Error>> {
+    use tar::Builder;
+    use flate2::write::GzEncoder;
+    use flate2::Compression;
+    
+    // Verificar se estamos em um projeto Dryad
+    if !std::path::Path::new("oaklibs.json").exists() {
+        return Err("Não encontrado arquivo oaklibs.json. Execute 'oak init' primeiro.".into());
+    }
+
+    // Ler configuração do projeto
+    let config_content = std::fs::read_to_string("oaklibs.json")?;
+    let config: OakConfig = serde_json::from_str(&config_content)?;
+
+    // Verificar se é uma biblioteca
+    if config.project_type != ProjectType::Library {
+        return Err("Apenas bibliotecas podem ser publicadas. Use 'oak init <nome> --type library'.".into());
+    }
+
+    let name = &config.name;
+    let version = &config.version;
+    
+    println!("📦 Preparando publicação de '{}@{}'...", name, version);
+    println!("📋 Tipo: Biblioteca Dryad");
+    
+    // Criar diretório temporário para build
+    let build_dir = Path::new(".oak_build");
+    if build_dir.exists() {
+        fs::remove_dir_all(build_dir)?;
+    }
+    fs::create_dir_all(build_dir)?;
+    
+    // Criar estrutura do pacote
+    let package_dir = build_dir.join(name);
+    fs::create_dir_all(&package_dir)?;
+    
+    // Copiar arquivos do projeto
+    println!("📁 Empacotando arquivos...");
+    
+    // Copiar src/
+    if Path::new("src").exists() {
+        copy_dir_recursive(Path::new("src"), &package_dir.join("src"))?;
+        println!("  ✓ src/");
+    }
+    
+    // Copiar lib/
+    if Path::new("lib").exists() {
+        copy_dir_recursive(Path::new("lib"), &package_dir.join("lib"))?;
+        println!("  ✓ lib/");
+    }
+    
+    // Copiar examples/ se existir
+    if Path::new("examples").exists() {
+        copy_dir_recursive(Path::new("examples"), &package_dir.join("examples"))?;
+        println!("  ✓ examples/");
+    }
+    
+    // Copiar arquivos importantes
+    let files_to_copy = vec!["oaklibs.json", "README.md", "LICENSE", "CHANGELOG.md", "oak.toml"];
+    for file in &files_to_copy {
+        if Path::new(file).exists() {
+            fs::copy(file, package_dir.join(file))?;
+            println!("  ✓ {}", file);
+        }
+    }
+    
+    // Criar arquivo tar.gz
+    let tarball_name = format!("{}-{}.tar.gz", name, version);
+    let tarball_path = build_dir.join(&tarball_name);
+    
+    println!("🗜️  Comprimindo pacote...");
+    
+    let tar_gz = fs::File::create(&tarball_path)?;
+    let enc = GzEncoder::new(tar_gz, Compression::default());
+    let mut tar = Builder::new(enc);
+    
+    // Adicionar diretório ao tar
+    tar.append_dir_all(name, &package_dir)?;
+    tar.finish()?;
+    
+    // Calcular tamanho e checksum
+    let package_bytes = fs::read(&tarball_path)?;
+    let file_size = package_bytes.len() as u64;
+    
+    let mut hasher = Sha256::new();
+    hasher.update(&package_bytes);
+    let checksum = format!("{:x}", hasher.finalize());
+    
+    println!("📊 Tamanho: {} bytes", file_size);
+    println!("🔒 Checksum: {}", checksum);
+    
+    // Preparar metadados
+    let metadata = serde_json::json!({
+        "name": name,
+        "version": version,
+        "description": config.description.clone().unwrap_or_default(),
+        "author": config.author.clone().unwrap_or_else(|| "Unknown".to_string()),
+        "license": config.license.clone().unwrap_or_else(|| "MIT".to_string()),
+        "checksum": checksum,
+        "file_size": file_size,
+        "dependencies": config.dependencies,
+    });
+    
+    // Enviar para registry
+    let client = reqwest::Client::new();
+    let registry_config = RegistryConfig::load_or_default();
+    let registry_url = registry_config.get_registry_url(None)
+        .unwrap_or_else(|| DEFAULT_REGISTRY_URL.to_string());
+    
+    println!("🌐 Publicando em: {}", registry_url);
+    
+    // Carregar token de autenticação
+    let auth = AuthConfig::load()?;
+    
+    // Criar multipart form
+    let package_part = reqwest::multipart::Part::bytes(package_bytes)
+        .file_name(tarball_name.clone())
+        .mime_str("application/gzip")?;
+    
+    let form = reqwest::multipart::Form::new()
+        .text("metadata", serde_json::to_string(&metadata)?)
+        .part("package", package_part);
+    
+    let publish_url = format!("{}/packages/publish", registry_url);
+    
+    // Enviar requisição com token de autenticação
+    let response = client
+        .post(&publish_url)
+        .header("Authorization", format!("Bearer {}", auth.token))
+        .multipart(form)
+        .send()
+        .await?;
+    
+    if response.status().is_success() {
+        println!("✅ Pacote '{}@{}' publicado com sucesso!", name, version);
+        println!("📦 Disponível em: {}/packages/{}", registry_url, name);
+        
+        // Limpar diretório de build
+        fs::remove_dir_all(build_dir)?;
+    } else {
+        let status = response.status();
+        let error_text = response.text().await.unwrap_or_else(|_| "Erro desconhecido".to_string());
+        eprintln!("❌ Falha na publicação: {} - {}", status, error_text);
+        eprintln!("💡 Verifique se o registry está rodando e se você tem permissão para publicar");
+        return Err(format!("Falha na publicação: {} - {}", status, error_text).into());
+    }
+    
+    Ok(())
+}
+
+// Estrutura para armazenar credenciais
+#[derive(Serialize, Deserialize, Debug)]
+struct AuthConfig {
+    token: String,
+    email: String,
+}
+
+impl AuthConfig {
+    fn load() -> Result<Self, Box<dyn std::error::Error>> {
+        let auth_file = Path::new(&std::env::var("HOME").unwrap_or_else(|_| ".".to_string()))
+            .join(".oak")
+            .join("auth.json");
+        
+        if !auth_file.exists() {
+            return Err("Não autenticado. Execute 'oak login' primeiro.".into());
+        }
+        
+        let content = fs::read_to_string(auth_file)?;
+        let auth: AuthConfig = serde_json::from_str(&content)?;
+        Ok(auth)
+    }
+    
+    fn save(&self) -> Result<(), Box<dyn std::error::Error>> {
+        let oak_dir = Path::new(&std::env::var("HOME").unwrap_or_else(|_| ".".to_string()))
+            .join(".oak");
+        
+        if !oak_dir.exists() {
+            fs::create_dir_all(&oak_dir)?;
+        }
+        
+        let auth_file = oak_dir.join("auth.json");
+        let content = serde_json::to_string_pretty(self)?;
+        fs::write(auth_file, content)?;
+        Ok(())
+    }
+    
+    fn delete() -> Result<(), Box<dyn std::error::Error>> {
+        let auth_file = Path::new(&std::env::var("HOME").unwrap_or_else(|_| ".".to_string()))
+            .join(".oak")
+            .join("auth.json");
+        
+        if auth_file.exists() {
+            fs::remove_file(auth_file)?;
+        }
+        Ok(())
+    }
+}
+
+async fn login_to_registry(email: Option<String>, password: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::{self, Write};
+    
+    // Se não forneceu email/senha via args, pedir interativamente
+    let email = match email {
+        Some(e) => e,
+        None => {
+            print!("📧 Email: ");
+            io::stdout().flush()?;
+            let mut input = String::new();
+            io::stdin().read_line(&mut input)?;
+            input.trim().to_string()
+        }
+    };
+    
+    let password = match password {
+        Some(p) => p,
+        None => {
+            print!("🔑 Senha: ");
+            io::stdout().flush()?;
+            // Para simplificar, vamos ler a senha normalmente
+            // Em produção, use a crate rpassword
+            let mut input = String::new();
+            io::stdin().read_line(&mut input)?;
+            input.trim().to_string()
+        }
+    };
+    
+    println!("🔐 Autenticando...");
+    
+    let registry_config = RegistryConfig::load_or_default();
+    let registry_url = registry_config.get_registry_url(None)
+        .unwrap_or_else(|| DEFAULT_REGISTRY_URL.to_string());
+    
+    let client = reqwest::Client::new();
+    let login_url = format!("{}/auth/login", registry_url);
+    
+    let login_data = serde_json::json!({
+        "email": email,
+        "password": password,
+    });
+    
+    let response = client
+        .post(&login_url)
+        .json(&login_data)
+        .send()
+        .await?;
+    
+    if response.status().is_success() {
+        let result: serde_json::Value = response.json().await?;
+        
+        if let Some(token) = result.get("token").and_then(|t| t.as_str()) {
+            let auth = AuthConfig {
+                token: token.to_string(),
+                email: email.clone(),
+            };
+            auth.save()?;
+            
+            println!("✅ Login realizado com sucesso!");
+            println!("👤 Usuário: {}", email);
+            println!("💾 Token salvo em ~/.oak/auth.json");
+        } else {
+            return Err("Resposta do servidor inválida".into());
+        }
+    } else {
+        let status = response.status();
+        let error_text = response.text().await.unwrap_or_else(|_| "Erro desconhecido".to_string());
+        return Err(format!("Falha no login: {} - {}", status, error_text).into());
+    }
+    
+    Ok(())
+}
+
+fn logout_from_registry() -> Result<(), Box<dyn std::error::Error>> {
+    AuthConfig::delete()?;
+    println!("✅ Logout realizado com sucesso!");
+    println!("🗑️  Token removido");
     Ok(())
 }

@@ -1,16 +1,15 @@
 // crates/dryad_parser/tests/const_parser_tests.rs
 use dryad_parser::{Parser, ast::{Stmt, Expr, Literal}};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_tokens(input: &str) -> dryad_parser::ast::Program {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -23,10 +22,10 @@ fn test_parse_simple_const_declaration() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ConstDeclaration(name, expr) => {
+        Stmt::ConstDeclaration(name, expr, _) => {
             assert_eq!(name, "PI");
             match expr {
-                Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 3.14159),
+                Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 3.14159),
                 _ => panic!("Esperado número literal"),
             }
         }
@@ -40,10 +39,10 @@ fn test_parse_const_string_declaration() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ConstDeclaration(name, expr) => {
+        Stmt::ConstDeclaration(name, expr, _) => {
             assert_eq!(name, "APP_NAME");
             match expr {
-                Expr::Literal(Literal::String(s)) => assert_eq!(s, "Dryad Language"),
+                Expr::Literal(Literal::String(s), _) => assert_eq!(s, "Dryad Language"),
                 _ => panic!("Esperado string literal"),
             }
         }
@@ -57,10 +56,10 @@ fn test_parse_const_boolean_declaration() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ConstDeclaration(name, expr) => {
+        Stmt::ConstDeclaration(name, expr, _) => {
             assert_eq!(name, "DEBUG_MODE");
             match expr {
-                Expr::Literal(Literal::Bool(b)) => assert_eq!(*b, true),
+                Expr::Literal(Literal::Bool(b), _) => assert_eq!(*b, true),
                 _ => panic!("Esperado boolean literal"),
             }
         }
@@ -74,7 +73,7 @@ fn test_parse_const_with_expression() {
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ConstDeclaration(name, expr) => {
+        Stmt::ConstDeclaration(name, expr, _) => {
             assert_eq!(name, "MAX_SIZE");
             match expr {
                 Expr::Binary { .. } => {}, // Verificação simples que é uma expressão binária
@@ -92,8 +91,8 @@ fn test_const_without_value_error() {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok),
         }
     }
     
@@ -114,19 +113,19 @@ fn test_multiple_const_declarations() {
     
     // Verifica primeira constante
     match &program.statements[0] {
-        Stmt::ConstDeclaration(name, _) => assert_eq!(name, "PI"),
+        Stmt::ConstDeclaration(name, _, _) => assert_eq!(name, "PI"),
         _ => panic!("Esperado ConstDeclaration"),
     }
     
     // Verifica segunda constante
     match &program.statements[1] {
-        Stmt::ConstDeclaration(name, _) => assert_eq!(name, "E"),
+        Stmt::ConstDeclaration(name, _, _) => assert_eq!(name, "E"),
         _ => panic!("Esperado ConstDeclaration"),
     }
     
     // Verifica terceira constante
     match &program.statements[2] {
-        Stmt::ConstDeclaration(name, _) => assert_eq!(name, "NAME"),
+        Stmt::ConstDeclaration(name, _, _) => assert_eq!(name, "NAME"),
         _ => panic!("Esperado ConstDeclaration"),
     }
 }

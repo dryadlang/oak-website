@@ -8,15 +8,14 @@ fn parse_expression(input: &str) -> Result<Expr, dryad_errors::DryadError> {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
     // Para testar expressões, vamos criar um statement de expressão e extrair a expressão
-    if let Some(Stmt::Expression(expr)) = parser.statement()? {
+    if let Some(Stmt::Expression(expr, _)) = parser.statement()? {
         Ok(expr)
     } else {
         panic!("Expected expression statement");
@@ -28,13 +27,13 @@ fn test_single_param_lambda() {
     let expr = parse_expression("x => x * 2").unwrap();
     
     match expr {
-        Expr::Lambda(params, body) => {
+        Expr::Lambda(params, body, _) => {
             assert_eq!(params, vec!["x".to_string()]);
             match *body {
-                Expr::Binary(left, op, right) => {
+                Expr::Binary(left, op, right, _) => {
                     assert_eq!(op, "*");
-                    assert!(matches!(*left, Expr::Variable(name) if name == "x"));
-                    assert!(matches!(*right, Expr::Literal(Literal::Number(2.0))));
+                    assert!(matches!(*left, Expr::Variable(name, _) if name == "x"));
+                    assert!(matches!(*right, Expr::Literal(Literal::Number(2.0), _)));
                 }
                 _ => panic!("Expected binary expression")
             }
@@ -48,13 +47,13 @@ fn test_multi_param_lambda() {
     let expr = parse_expression("(a, b) => a + b").unwrap();
     
     match expr {
-        Expr::Lambda(params, body) => {
+        Expr::Lambda(params, body, _) => {
             assert_eq!(params, vec!["a".to_string(), "b".to_string()]);
             match *body {
-                Expr::Binary(left, op, right) => {
+                Expr::Binary(left, op, right, _) => {
                     assert_eq!(op, "+");
-                    assert!(matches!(*left, Expr::Variable(name) if name == "a"));
-                    assert!(matches!(*right, Expr::Variable(name) if name == "b"));
+                    assert!(matches!(*left, Expr::Variable(name, _) if name == "a"));
+                    assert!(matches!(*right, Expr::Variable(name, _) if name == "b"));
                 }
                 _ => panic!("Expected binary expression")
             }
@@ -68,9 +67,9 @@ fn test_zero_param_lambda() {
     let expr = parse_expression("() => 42").unwrap();
     
     match expr {
-        Expr::Lambda(params, body) => {
+        Expr::Lambda(params, body, _) => {
             assert_eq!(params, Vec::<String>::new());
-            assert!(matches!(*body, Expr::Literal(Literal::Number(42.0))));
+            assert!(matches!(*body, Expr::Literal(Literal::Number(42.0), _)));
         }
         _ => panic!("Expected lambda expression")
     }
@@ -83,8 +82,8 @@ fn test_lambda_assignment() {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok),
         }
     }
     
@@ -92,16 +91,16 @@ fn test_lambda_assignment() {
     let stmt = parser.statement().unwrap().unwrap();
     
     match stmt {
-        Stmt::VarDeclaration(name, Some(expr)) => {
+        Stmt::VarDeclaration(name, Some(expr), _) => {
             assert_eq!(name, "quadrado");
             match expr {
-                Expr::Lambda(params, body) => {
+                Expr::Lambda(params, body, _) => {
                     assert_eq!(params, vec!["x".to_string()]);
                     match *body {
-                        Expr::Binary(left, op, right) => {
+                        Expr::Binary(left, op, right, _) => {
                             assert_eq!(op, "*");
-                            assert!(matches!(*left, Expr::Variable(name) if name == "x"));
-                            assert!(matches!(*right, Expr::Variable(name) if name == "x"));
+                            assert!(matches!(*left, Expr::Variable(name, _) if name == "x"));
+                            assert!(matches!(*right, Expr::Variable(name, _) if name == "x"));
                         }
                         _ => panic!("Expected binary expression")
                     }
@@ -118,16 +117,16 @@ fn test_nested_lambdas() {
     let expr = parse_expression("x => y => x + y").unwrap();
     
     match expr {
-        Expr::Lambda(params, body) => {
+        Expr::Lambda(params, body, _) => {
             assert_eq!(params, vec!["x".to_string()]);
             match *body {
-                Expr::Lambda(inner_params, inner_body) => {
+                Expr::Lambda(inner_params, inner_body, _) => {
                     assert_eq!(inner_params, vec!["y".to_string()]);
                     match *inner_body {
-                        Expr::Binary(left, op, right) => {
+                        Expr::Binary(left, op, right, _) => {
                             assert_eq!(op, "+");
-                            assert!(matches!(*left, Expr::Variable(name) if name == "x"));
-                            assert!(matches!(*right, Expr::Variable(name) if name == "y"));
+                            assert!(matches!(*left, Expr::Variable(name, _) if name == "x"));
+                            assert!(matches!(*right, Expr::Variable(name, _) if name == "y"));
                         }
                         _ => panic!("Expected binary expression")
                     }
@@ -144,11 +143,11 @@ fn test_lambda_with_complex_expression() {
     let expr = parse_expression("(x, y) => x * 2 + y / 3").unwrap();
     
     match expr {
-        Expr::Lambda(params, body) => {
+        Expr::Lambda(params, body, _) => {
             assert_eq!(params, vec!["x".to_string(), "y".to_string()]);
             // O corpo deve ser: (x * 2) + (y / 3)
             match *body {
-                Expr::Binary(_, op, _) => {
+                Expr::Binary(_, op, _, _) => {
                     assert_eq!(op, "+");
                     // Não vamos verificar toda a estrutura da árvore aqui,
                     // só confirmar que foi parseado como lambda

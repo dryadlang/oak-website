@@ -10,7 +10,7 @@ fn execute_program(source: &str) -> Result<String, DryadError> {
     
     loop {
         let token = lexer.next_token()?;
-        if matches!(token, dryad_lexer::Token::Eof) {
+        if matches!(token.token, dryad_lexer::Token::Eof) {
             tokens.push(token);
             break;
         }

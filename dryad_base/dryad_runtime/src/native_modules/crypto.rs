@@ -7,12 +7,8 @@ use uuid::Uuid;
 use base64::{Engine, engine::general_purpose};
 use rand::{RngCore, SeedableRng};
 use rand_chacha::ChaCha20Rng;
-use aes::cipher::{BlockEncrypt, BlockDecrypt, KeyInit};
-use aes::Aes256;
-use rsa::{RsaPrivateKey, RsaPublicKey, Pkcs1v15Encrypt, Pkcs1v15Sign};
-use rsa::pkcs1::{EncodeRsaPrivateKey, EncodeRsaPublicKey, DecodeRsaPrivateKey, DecodeRsaPublicKey};
-use rsa::signature::{SignatureEncoding, Verifier, Signer};
-use std::sync::Mutex;
+use aes::cipher::KeyInit;
+use rsa::signature::SignatureEncoding;
 
 /// Registra todas as funções nativas do módulo crypto
 pub fn register_crypto_functions(functions: &mut HashMap<String, fn(&[RuntimeValue]) -> Result<RuntimeValue, RuntimeError>>) {
@@ -52,7 +48,7 @@ fn native_hash_sha256(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeErro
             for val in arr {
                 match val {
                     RuntimeValue::Number(n) => {
-                        let byte = (*n as u8);
+                        let byte = *n as u8;
                         bytes.push(byte);
                     },
                     _ => return Err(RuntimeError::TypeError("native_hash_sha256: array deve conter apenas números".to_string())),
@@ -84,7 +80,7 @@ fn native_hash_md5(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeError> 
             for val in arr {
                 match val {
                     RuntimeValue::Number(n) => {
-                        let byte = (*n as u8);
+                        let byte = *n as u8;
                         bytes.push(byte);
                     },
                     _ => return Err(RuntimeError::TypeError("native_hash_md5: array deve conter apenas números".to_string())),
@@ -134,7 +130,7 @@ fn native_base64_encode(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeEr
             for val in arr {
                 match val {
                     RuntimeValue::Number(n) => {
-                        let byte = (*n as u8);
+                        let byte = *n as u8;
                         bytes.push(byte);
                     },
                     _ => return Err(RuntimeError::TypeError("native_base64_encode: array deve conter apenas números".to_string())),
@@ -190,7 +186,7 @@ fn native_hex_encode(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeError
             for val in arr {
                 match val {
                     RuntimeValue::Number(n) => {
-                        let byte = (*n as u8);
+                        let byte = *n as u8;
                         bytes.push(byte);
                     },
                     _ => return Err(RuntimeError::TypeError("native_hex_encode: array deve conter apenas números".to_string())),

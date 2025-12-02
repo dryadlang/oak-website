@@ -1,0 +1,376 @@
+// ===================================================
+// GREENLEAF - Otimização Numérica (SciPy optimize-like)
+// ===================================================
+// 
+// Implementação básica de algoritmos de otimização
+// Inspirado em scipy.optimize
+//
+// Funcionalidades:
+// - Minimização de funções
+// - Gradiente descendente
+// - Método de Newton
+// - Busca de raízes
+// - Ajuste de curvas
+//
+// ===================================================
+
+// Gradiente descendente simples
+export function gradient_descent(func, x0, learning_rate, max_iter) {
+    if (learning_rate == null) {
+        learning_rate = 0.01;
+    }
+    if (max_iter == null) {
+        max_iter = 1000;
+    }
+    
+    let x = x0;
+    let h = 0.0001;  // Passo para derivada numérica
+    
+    for (let i = 0; i < max_iter; i++) {
+        // Calcular gradiente (derivada numérica)
+        let grad = (func(x + h) - func(x - h)) / (2 * h);
+        
+        // Atualizar x
+        let x_new = x - learning_rate * grad;
+        
+        // Verificar convergência
+        let diff = x_new - x;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        
+        if (diff < 0.000001) {
+            return x_new;
+        }
+        
+        x = x_new;
+    }
+    
+    return x;
+}
+
+// Minimização usando método de Newton
+export function newton_minimize(func, x0, max_iter) {
+    if (max_iter == null) {
+        max_iter = 100;
+    }
+    
+    let x = x0;
+    let h = 0.0001;
+    
+    for (let i = 0; i < max_iter; i++) {
+        // Primeira derivada
+        let f_prime = (func(x + h) - func(x - h)) / (2 * h);
+        
+        // Segunda derivada
+        let f_double_prime = (func(x + h) - 2 * func(x) + func(x - h)) / (h * h);
+        
+        if (f_double_prime == 0) {
+            return x;  // Evitar divisão por zero
+        }
+        
+        // Atualização de Newton
+        let x_new = x - f_prime / f_double_prime;
+        
+        // Verificar convergência
+        let diff = x_new - x;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        
+        if (diff < 0.000001) {
+            return x_new;
+        }
+        
+        x = x_new;
+    }
+    
+    return x;
+}
+
+// Busca de mínimo em intervalo (Golden Section Search)
+export function minimize_scalar(func, a, b, tol) {
+    if (tol == null) {
+        tol = 0.0001;
+    }
+    
+    let phi = (1 + 1.618033988749895) / 2.618033988749895;  // 1/golden_ratio
+    let resphi = 2 - phi;
+    
+    let x1 = a + resphi * (b - a);
+    let x2 = b - resphi * (b - a);
+    let f1 = func(x1);
+    let f2 = func(x2);
+    
+    while ((b - a) > tol) {
+        if (f1 < f2) {
+            b = x2;
+            x2 = x1;
+            f2 = f1;
+            x1 = a + resphi * (b - a);
+            f1 = func(x1);
+        } else {
+            a = x1;
+            x1 = x2;
+            f1 = f2;
+            x2 = b - resphi * (b - a);
+            f2 = func(x2);
+        }
+    }
+    
+    return (a + b) / 2;
+}
+
+// Método da bisseção para encontrar raiz
+export function bisect(func, a, b, tol) {
+    if (tol == null) {
+        tol = 0.0001;
+    }
+    
+    if (func(a) * func(b) >= 0) {
+        print("Erro: f(a) e f(b) devem ter sinais opostos");
+        return null;
+    }
+    
+    let c = a;
+    
+    while ((b - a) >= tol) {
+        c = (a + b) / 2;
+        
+        if (func(c) == 0) {
+            break;
+        }
+        
+        if (func(c) * func(a) < 0) {
+            b = c;
+        } else {
+            a = c;
+        }
+    }
+    
+    return c;
+}
+
+// Método de Newton-Raphson para raiz
+export function newton_root(func, func_deriv, x0, max_iter) {
+    if (max_iter == null) {
+        max_iter = 100;
+    }
+    
+    let x = x0;
+    
+    for (let i = 0; i < max_iter; i++) {
+        let fx = func(x);
+        let fpx = func_deriv(x);
+        
+        if (fpx == 0) {
+            print("Erro: Derivada zero");
+            return x;
+        }
+        
+        let x_new = x - fx / fpx;
+        
+        let diff = x_new - x;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        
+        if (diff < 0.000001) {
+            return x_new;
+        }
+        
+        x = x_new;
+    }
+    
+    return x;
+}
+
+// Método da secante para raiz
+export function secant(func, x0, x1, max_iter) {
+    if (max_iter == null) {
+        max_iter = 100;
+    }
+    
+    for (let i = 0; i < max_iter; i++) {
+        let f0 = func(x0);
+        let f1 = func(x1);
+        
+        if (f1 - f0 == 0) {
+            return x1;
+        }
+        
+        let x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
+        
+        let diff = x2 - x1;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        
+        if (diff < 0.000001) {
+            return x2;
+        }
+        
+        x0 = x1;
+        x1 = x2;
+    }
+    
+    return x1;
+}
+
+// Ajuste de curva linear (least squares)
+export function curve_fit_linear(x_data, y_data) {
+    if (x_data.length != y_data.length) {
+        print("Erro: x e y devem ter mesmo tamanho");
+        return [0, 0];
+    }
+    
+    let n = x_data.length;
+    let sum_x = 0;
+    let sum_y = 0;
+    let sum_xy = 0;
+    let sum_x2 = 0;
+    
+    for (let i = 0; i < n; i++) {
+        sum_x = sum_x + x_data[i];
+        sum_y = sum_y + y_data[i];
+        sum_xy = sum_xy + (x_data[i] * y_data[i]);
+        sum_x2 = sum_x2 + (x_data[i] * x_data[i]);
+    }
+    
+    let mean_x = sum_x / n;
+    let mean_y = sum_y / n;
+    
+    let slope = (sum_xy - n * mean_x * mean_y) / (sum_x2 - n * mean_x * mean_x);
+    let intercept = mean_y - slope * mean_x;
+    
+    return [slope, intercept];
+}
+
+// Ajuste polinomial (grau 2)
+export function curve_fit_quadratic(x_data, y_data) {
+    if (x_data.length != y_data.length) {
+        print("Erro: x e y devem ter mesmo tamanho");
+        return [0, 0, 0];
+    }
+    
+    let n = x_data.length;
+    
+    // Sistema de equações normais para y = ax² + bx + c
+    let sum_x = 0;
+    let sum_x2 = 0;
+    let sum_x3 = 0;
+    let sum_x4 = 0;
+    let sum_y = 0;
+    let sum_xy = 0;
+    let sum_x2y = 0;
+    
+    for (let i = 0; i < n; i++) {
+        let x = x_data[i];
+        let y = y_data[i];
+        let x2 = x * x;
+        let x3 = x2 * x;
+        let x4 = x2 * x2;
+        
+        sum_x = sum_x + x;
+        sum_x2 = sum_x2 + x2;
+        sum_x3 = sum_x3 + x3;
+        sum_x4 = sum_x4 + x4;
+        sum_y = sum_y + y;
+        sum_xy = sum_xy + (x * y);
+        sum_x2y = sum_x2y + (x2 * y);
+    }
+    
+    // Resolver sistema 3x3 (simplificado, apenas aproximação)
+    let a = (sum_x2y - sum_y * sum_x2 / n) / (sum_x4 - sum_x2 * sum_x2 / n);
+    let b = (sum_xy - a * sum_x3 - sum_y * sum_x / n) / (sum_x2 - sum_x * sum_x / n);
+    let c = (sum_y - a * sum_x2 - b * sum_x) / n;
+    
+    return [a, b, c];
+}
+
+// Descida de gradiente multivariável (2D simplificado)
+export function gradient_descent_2d(func, x0, y0, learning_rate, max_iter) {
+    if (learning_rate == null) {
+        learning_rate = 0.01;
+    }
+    if (max_iter == null) {
+        max_iter = 1000;
+    }
+    
+    let x = x0;
+    let y = y0;
+    let h = 0.0001;
+    
+    for (let i = 0; i < max_iter; i++) {
+        // Gradientes parciais
+        let grad_x = (func(x + h, y) - func(x - h, y)) / (2 * h);
+        let grad_y = (func(x, y + h) - func(x, y - h)) / (2 * h);
+        
+        // Atualizar
+        let x_new = x - learning_rate * grad_x;
+        let y_new = y - learning_rate * grad_y;
+        
+        // Convergência
+        let diff_x = x_new - x;
+        let diff_y = y_new - y;
+        
+        if (diff_x < 0) {
+            diff_x = -diff_x;
+        }
+        if (diff_y < 0) {
+            diff_y = -diff_y;
+        }
+        
+        if (diff_x < 0.000001 && diff_y < 0.000001) {
+            return [x_new, y_new];
+        }
+        
+        x = x_new;
+        y = y_new;
+    }
+    
+    return [x, y];
+}
+
+// Integração numérica de Simpson
+export function simpson(func, a, b, n) {
+    if (n == null) {
+        n = 100;
+    }
+    
+    // n deve ser par
+    if (n % 2 == 1) {
+        n = n + 1;
+    }
+    
+    let h = (b - a) / n;
+    let result = func(a) + func(b);
+    
+    for (let i = 1; i < n; i++) {
+        let x = a + i * h;
+        if (i % 2 == 0) {
+            result = result + 2 * func(x);
+        } else {
+            result = result + 4 * func(x);
+        }
+    }
+    
+    return result * h / 3;
+}
+
+// Derivada de ordem superior
+export function derivative_nth(func, x, n, h) {
+    if (h == null) {
+        h = 0.0001;
+    }
+    
+    if (n == 1) {
+        return (func(x + h) - func(x - h)) / (2 * h);
+    } else if (n == 2) {
+        return (func(x + h) - 2 * func(x) + func(x - h)) / (h * h);
+    } else if (n == 3) {
+        return (func(x + 2*h) - 2*func(x + h) + 2*func(x - h) - func(x - 2*h)) / (2 * h * h * h);
+    }
+    
+    return 0;
+}

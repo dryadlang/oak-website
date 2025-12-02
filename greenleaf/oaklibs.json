@@ -1,0 +1,16 @@
+{
+  "name": "greenleaf",
+  "version": "0.2.0",
+  "description": "Biblioteca matemática avançada para Dryad - Arrays, Álgebra Linear, Estatística, Otimização e mais",
+  "author": "Dryad Team",
+  "license": "MIT",
+  "type": "library",
+  "main": "src/lib.dryad",
+  "dependencies": {},
+  "dev_dependencies": {},
+  "scripts": {
+    "check": "dryad check src/lib.dryad",
+    "test": "dryad test",
+    "example": "dryad run example.dryad"
+  }
+}

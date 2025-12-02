@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use dryad_runtime::{Interpreter, Value};
+    use dryad_runtime::Interpreter;
     use dryad_parser::Parser;
     use dryad_lexer::Lexer;
 
@@ -21,7 +21,7 @@ mod tests {
         let mut tokens = Vec::new();
         loop {
             let token = lexer.next_token().map_err(|e| format!("Erro léxico: {}", e))?;
-            let is_eof = matches!(token, dryad_lexer::Token::Eof);
+            let is_eof = matches!(token.token, dryad_lexer::Token::Eof);
             tokens.push(token);
             if is_eof {
                 break;

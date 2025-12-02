@@ -3,11 +3,11 @@
 
 #[cfg(test)]
 mod udp_tests {
-    use dryad_runtime::{Interpreter, Value};
+    use dryad_runtime::Interpreter;
     use dryad_parser::Parser;
-    use dryad_lexer::Lexer;
-    use std::thread;
-    use std::time::Duration;
+    use dryad_lexer::{Lexer, token::Token};
+    
+    
 
     fn setup_interpreter_with_udp() -> Interpreter {
         let mut interpreter = Interpreter::new();
@@ -23,7 +23,7 @@ mod udp_tests {
         loop {
             match lexer.next_token() {
                 Ok(token) => {
-                    let is_eof = matches!(token, dryad_lexer::Token::Eof);
+                    let is_eof = matches!(token.token, Token::Eof);
                     tokens.push(token);
                     if is_eof {
                         break;

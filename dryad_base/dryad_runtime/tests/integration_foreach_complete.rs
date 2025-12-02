@@ -8,10 +8,11 @@ fn execute_dryad_code(input: &str) -> Result<Value, dryad_errors::DryadError> {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+        let token = lexer.next_token().unwrap();
+        if token.token == Token::Eof {
+            break;
         }
+        tokens.push(token);
     }
     
     let mut parser = Parser::new(tokens);
@@ -27,7 +28,7 @@ fn test_foreach_array_sum() {
         let sum = 0;
         let numbers = [10, 20, 30, 40, 50];
         
-        for num in numbers {
+        for (num in numbers) {
             sum = sum + num;
         }
         
@@ -44,8 +45,8 @@ fn test_foreach_nested_arrays() {
         let total = 0;
         let matrix = [[1, 2], [3, 4], [5, 6]];
         
-        for row in matrix {
-            for cell in row {
+        for (row in matrix) {
+            for (cell in row) {
                 total = total + cell;
             }
         }
@@ -63,7 +64,7 @@ fn test_foreach_string_iteration() {
         let char_count = 0;
         let text = "Hello";
         
-        for c in text {
+        for (c in text) {
             char_count = char_count + 1;
         }
         
@@ -79,7 +80,7 @@ fn test_foreach_with_break_continue() {
     let code = r#"
         let sum = 0;
         
-        for x in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
+        for (x in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
             if x == 5 {
                 continue;
             }
@@ -103,7 +104,7 @@ fn test_foreach_tuple_mixed_types() {
         let count = 0;
         let mixed = (1, "text", true, 42);
         
-        for item in mixed {
+        for (item in mixed) {
             count = count + 1;
         }
         
@@ -118,7 +119,7 @@ fn test_foreach_tuple_mixed_types() {
 fn test_foreach_vs_traditional_for() {
     let code_foreach = r#"
         let sum_foreach = 0;
-        for x in [1, 2, 3, 4, 5] {
+        for (x in [1, 2, 3, 4, 5]) {
             sum_foreach = sum_foreach + x;
         }
         sum_foreach
@@ -127,7 +128,7 @@ fn test_foreach_vs_traditional_for() {
     let code_traditional = r#"
         let sum_traditional = 0;
         let i = 1;
-        for i = 1; i <= 5; i = i + 1 {
+        for (i = 1; i <= 5; i = i + 1) {
             sum_traditional = sum_traditional + i;
         }
         sum_traditional
@@ -147,15 +148,15 @@ fn test_foreach_empty_collections() {
     let code = r#"
         let count = 0;
         
-        for x in [] {
+        for (x in []) {
             count = count + 1;
         }
         
-        for y in () {
+        for (y in ()) {
             count = count + 1;
         }
         
-        for z in "" {
+        for (z in "") {
             count = count + 1;
         }
         
@@ -165,3 +166,4 @@ fn test_foreach_empty_collections() {
     let result = execute_dryad_code(code).unwrap();
     assert_eq!(result, Value::Number(0.0)); // Nenhuma iteração
 }
+

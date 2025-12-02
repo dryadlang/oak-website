@@ -6,18 +6,17 @@ use dryad_lexer::{Lexer, Token};
 mod advanced_math_parser_tests {
     use super::*;
 
-    fn tokenize_code(code: &str) -> Vec<Token> {
+    use dryad_lexer::token::TokenWithLocation;
+    fn tokenize_code(code: &str) -> Vec<TokenWithLocation> {
         let mut lexer = Lexer::new(code);
         let mut tokens = Vec::new();
-        
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if token.token == Token::Eof {
                 break;
             }
             tokens.push(token);
         }
-        
         tokens
     }
 
@@ -31,7 +30,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "%");
             }
             _ => panic!("Esperado Binary para operador %"),
@@ -46,7 +45,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "**");
             }
             _ => panic!("Esperado Binary para operador **"),
@@ -61,7 +60,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "^^");
             }
             _ => panic!("Esperado Binary para operador ^^"),
@@ -76,7 +75,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "%%");
             }
             _ => panic!("Esperado Binary para operador %%"),
@@ -91,7 +90,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "##");
             }
             _ => panic!("Esperado Binary para operador ##"),
@@ -106,7 +105,7 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(_, operator, _) => {
+            Expr::Binary(_, operator, _, _) => {
                 assert_eq!(operator, "^");
             }
             _ => panic!("Esperado Binary para operador ^"),
@@ -121,14 +120,14 @@ mod advanced_math_parser_tests {
         let ast = parser.expression().unwrap();
         
         match ast {
-            Expr::Binary(left, operator, right) => {
+            Expr::Binary(left, operator, right, _) => {
                 assert_eq!(operator, "%");
-                if let Expr::Literal(dryad_parser::ast::Literal::Number(left_val)) = *left {
+                if let Expr::Literal(dryad_parser::ast::Literal::Number(left_val), _) = *left {
                     assert_eq!(left_val, 10.0);
                 } else {
                     panic!("Lado esquerdo deveria ser Number(10)");
                 }
-                if let Expr::Literal(dryad_parser::ast::Literal::Number(right_val)) = *right {
+                if let Expr::Literal(dryad_parser::ast::Literal::Number(right_val), _) = *right {
                     assert_eq!(right_val, 3.0);
                 } else {
                     panic!("Lado direito deveria ser Number(3)");

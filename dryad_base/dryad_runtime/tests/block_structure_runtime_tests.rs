@@ -1,6 +1,6 @@
 use dryad_runtime::{Interpreter, Value};
-use dryad_parser::{Parser, ast::Stmt};
-use dryad_lexer::Lexer;
+use dryad_parser::Parser;
+use dryad_lexer::{Lexer, token::Token};
 
 fn run_block_code(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
     let mut lexer = Lexer::new(source);
@@ -8,7 +8,7 @@ fn run_block_code(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
     loop {
         match lexer.next_token() {
             Ok(token) => {
-                if matches!(token, dryad_lexer::Token::Eof) {
+                if matches!(token.token, Token::Eof) {
                     tokens.push(token);
                     break;
                 }

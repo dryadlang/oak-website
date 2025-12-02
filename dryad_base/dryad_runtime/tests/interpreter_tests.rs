@@ -14,7 +14,7 @@ mod interpreter_tests {
         
         loop {
             let token = lexer.next_token()?;
-            if matches!(token, dryad_lexer::Token::Eof) {
+            if matches!(token.token, dryad_lexer::Token::Eof) {
                 tokens.push(token);
                 break;
             }

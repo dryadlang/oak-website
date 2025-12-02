@@ -1,4 +1,4 @@
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 fn tokenize_all(input: &str) -> Vec<Token> {
     let mut lexer = Lexer::new(input);
@@ -6,8 +6,8 @@ fn tokenize_all(input: &str) -> Vec<Token> {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok.token),
         }
     }
     
@@ -78,10 +78,10 @@ fn test_nested_do_while_statements() {
     
     // Deve haver duas keywords 'do' e duas 'while'
     let do_count = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "do"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "do"))
         .count();
     let while_count = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "while"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "while"))
         .count();
     assert_eq!(do_count, 2);
     assert_eq!(while_count, 2);
@@ -122,7 +122,7 @@ fn test_differentiate_do_from_identifiers() {
     
     // Apenas um 'do' deve ser keyword, outros são identifiers
     let do_keywords = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "do"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "do"))
         .count();
     assert_eq!(do_keywords, 1);
     
@@ -145,10 +145,10 @@ fn test_do_while_in_strings() {
     
     // Apenas um 'do' e um 'while' devem ser keywords (fora da string)
     let do_keywords = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "do"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "do"))
         .count();
     let while_keywords = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "while"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "while"))
         .count();
     assert_eq!(do_keywords, 1);
     assert_eq!(while_keywords, 1);

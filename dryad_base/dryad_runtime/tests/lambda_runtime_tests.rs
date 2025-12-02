@@ -9,10 +9,11 @@ fn execute_dryad_code(input: &str) -> Result<Value, dryad_errors::DryadError> {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+        let token = lexer.next_token().unwrap();
+        if token.token == Token::Eof {
+            break;
         }
+        tokens.push(token);
     }
     
     let mut parser = Parser::new(tokens);

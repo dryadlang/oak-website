@@ -1,30 +1,43 @@
 // crates/dryad_parser/src/parser.rs
-use dryad_errors::DryadError;
-use dryad_lexer::{Lexer, token::Token};
-use crate::ast::{Expr, Literal, Stmt, Program, ClassMember, Visibility};
+use dryad_errors::{DryadError, SourceLocation};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
+use crate::ast::{Expr, Literal, Stmt, Program, ClassMember, Visibility, ImportKind};
 
 pub struct Parser {
-    tokens: Vec<Token>,
+    tokens: Vec<TokenWithLocation>,
     position: usize,
 }
 
 impl Parser {
-    pub fn new(tokens: Vec<Token>) -> Self {
+    pub fn new(tokens: Vec<TokenWithLocation>) -> Self {
         Parser { tokens, position: 0 }
     }
 
     pub fn new_from_lexer(lexer: &mut Lexer) -> Result<Self, DryadError> {
         let mut tokens = Vec::new();
         loop {
-            match lexer.next_token()? {
-                Token::Eof => {
-                    tokens.push(Token::Eof);
-                    break;
-                }
-                token => tokens.push(token)
+            let token_with_loc = lexer.next_token()?;
+            if matches!(token_with_loc.token, Token::Eof) {
+                tokens.push(token_with_loc);
+                break;
             }
+            tokens.push(token_with_loc);
         }
         Ok(Parser { tokens, position: 0 })
+    }
+
+    fn current_location(&self) -> SourceLocation {
+        if self.position < self.tokens.len() {
+            self.tokens[self.position].location.clone()
+        } else {
+            SourceLocation {
+                file: None,
+                line: 0,
+                column: 0,
+                position: 0,
+                source_line: None,
+            }
+        }
     }
 
     pub fn parse_statement(&mut self) -> Result<Stmt, DryadError> {
@@ -62,9 +75,10 @@ impl Parser {
                 Ok(Some(self.block_statement()?))
             }
             Token::NativeDirective(module_name) => {
+                let location = self.current_location();
                 let module = module_name.clone();
                 self.advance(); // consome a diretiva
-                Ok(Some(Stmt::NativeDirective(module)))
+                Ok(Some(Stmt::NativeDirective(module, location)))
             }
             Token::Keyword(keyword) if keyword == "let" => {
                 Ok(Some(self.var_declaration()?))
@@ -110,7 +124,7 @@ impl Parser {
                     // É uma expressão thread(), trata como expression statement
                     let expr = self.expression()?;
                     self.consume_semicolon()?;
-                    Ok(Some(Stmt::Expression(expr)))
+                    Ok(Some(Stmt::Expression(expr, self.current_location())))
                 }
             }
             Token::Keyword(keyword) if keyword == "class" => {
@@ -118,6 +132,9 @@ impl Parser {
             }
             Token::Keyword(keyword) if keyword == "export" => {
                 Ok(Some(self.export_statement()?))
+            }
+            Token::Keyword(keyword) if keyword == "import" => {
+                Ok(Some(self.import_statement()?))
             }
             Token::Keyword(keyword) if keyword == "use" => {
                 Ok(Some(self.use_statement()?))
@@ -168,7 +185,7 @@ impl Parser {
                             self.position = checkpoint;
                             let expr = self.expression()?;
                             self.consume_semicolon()?;
-                            Ok(Some(Stmt::Expression(expr)))
+                            Ok(Some(Stmt::Expression(expr, self.current_location())))
                         }
                         Token::Symbol('.') => {
                             // Pode ser property access seguido de assignment
@@ -187,14 +204,14 @@ impl Parser {
                             self.position = checkpoint;
                             let expr = self.expression()?;
                             self.consume_semicolon()?;
-                            Ok(Some(Stmt::Expression(expr)))
+                            Ok(Some(Stmt::Expression(expr, self.current_location())))
                         }
                         _ => {
                             // Não é assignment, volta e trata como expressão
                             self.position = checkpoint;
                             let expr = self.expression()?;
                             self.consume_semicolon()?;
-                            Ok(Some(Stmt::Expression(expr)))
+                            Ok(Some(Stmt::Expression(expr, self.current_location())))
                         }
                     }
                 } else if let Token::Keyword(k) = self.peek() {
@@ -219,24 +236,25 @@ impl Parser {
                         self.position = checkpoint;
                         let expr = self.expression()?;
                         self.consume_semicolon()?;
-                        Ok(Some(Stmt::Expression(expr)))
+                        Ok(Some(Stmt::Expression(expr, self.current_location())))
                     } else {
                         // Não é identificador ou this, trata como expressão
                         let expr = self.expression()?;
                         self.consume_semicolon()?;
-                        Ok(Some(Stmt::Expression(expr)))
+                        Ok(Some(Stmt::Expression(expr, self.current_location())))
                     }
                 } else {
                     // Não é identificador ou this, trata como expressão
                     let expr = self.expression()?;
                     self.consume_semicolon()?;
-                    Ok(Some(Stmt::Expression(expr)))
+                    Ok(Some(Stmt::Expression(expr, self.current_location())))
                 }
             }
         }
     }
 
     fn var_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'let'
         
         let name = match self.advance() {
@@ -252,10 +270,11 @@ impl Parser {
         };
 
         self.consume_semicolon()?;
-        Ok(Stmt::VarDeclaration(name, initializer))
+        Ok(Stmt::VarDeclaration(name, initializer, location))
     }
 
     fn const_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'const'
         
         let name = match self.advance() {
@@ -272,7 +291,7 @@ impl Parser {
         let value = self.expression()?;
 
         self.consume_semicolon()?;
-        Ok(Stmt::ConstDeclaration(name, value))
+        Ok(Stmt::ConstDeclaration(name, value, location))
     }
 
     fn consume_semicolon(&mut self) -> Result<(), DryadError> {
@@ -284,7 +303,13 @@ impl Parser {
             if self.is_at_end() || matches!(self.peek(), Token::Symbol('}')) {
                 Ok(())
             } else {
-                Err(DryadError::new(2003, "Esperado ';' após declaração"))
+                Err(DryadError::parser(
+                    2003,
+                    "Esperado ';' após declaração",
+                    self.current_location(),
+                    vec![";".to_string()],
+                    format!("{:?}", self.peek())
+                ))
             }
         }
     }
@@ -301,11 +326,11 @@ impl Parser {
             let _value = self.assignment()?;
             
             match expr {
-                Expr::Variable(_name) => {
+                Expr::Variable(_name, _) => {
                     // Assignments de variáveis simples ainda não suportados como expressão
                     return Err(DryadError::new(2008, "Atribuição de variável ainda não suportada em expressões"));
                 }
-                Expr::PropertyAccess(_, _) => {
+                Expr::PropertyAccess(_, _, _) => {
                     // Property assignments também não suportados como expressão
                     return Err(DryadError::new(2008, "Atribuição de propriedade ainda não suportada em expressões"));
                 }
@@ -322,9 +347,10 @@ impl Parser {
         let mut expr = self.logical_and()?;
 
         while self.match_operator("||") {
+            let location = self.current_location();
             let operator = "||".to_string();
             let right = self.logical_and()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -334,9 +360,10 @@ impl Parser {
         let mut expr = self.bitwise_or()?;
 
         while self.match_operator("&&") {
+            let location = self.current_location();
             let operator = "&&".to_string();
             let right = self.bitwise_or()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -346,9 +373,10 @@ impl Parser {
         let mut expr = self.bitwise_xor()?;
 
         while self.match_operator("|") {
+            let location = self.current_location();
             let operator = "|".to_string();
             let right = self.bitwise_xor()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -358,9 +386,10 @@ impl Parser {
         let mut expr = self.bitwise_and()?;
 
         while self.match_operator("^") {
+            let location = self.current_location();
             let operator = "^".to_string();
             let right = self.bitwise_and()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -370,9 +399,10 @@ impl Parser {
         let mut expr = self.equality()?;
 
         while self.match_operator("&") {
+            let location = self.current_location();
             let operator = "&".to_string();
             let right = self.equality()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -382,9 +412,10 @@ impl Parser {
         let mut expr = self.comparison()?;
 
         while self.match_any_operator(&["==", "!="]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.comparison()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -394,9 +425,10 @@ impl Parser {
         let mut expr = self.shift()?;
 
         while self.match_any_operator(&[">", ">=", "<", "<="]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.shift()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -406,9 +438,10 @@ impl Parser {
         let mut expr = self.term()?;
 
         while self.match_any_operator(&["<<", ">>", "<<<", ">>>"]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.term()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -418,9 +451,10 @@ impl Parser {
         let mut expr = self.factor()?;
 
         while self.match_any_operator(&["-", "+"]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.factor()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -430,9 +464,10 @@ impl Parser {
         let mut expr = self.power()?;
 
         while self.match_any_operator(&["/", "*", "%", "%%"]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.power()?;
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
@@ -443,30 +478,32 @@ impl Parser {
 
         // Operadores de potência têm associatividade à direita
         if self.match_any_operator(&["**", "^^", "##", "^"]) {
+            let location = self.current_location();
             let operator = self.previous_operator().unwrap();
             let right = self.power()?; // Recursão à direita para associatividade
-            expr = Expr::Binary(Box::new(expr), operator, Box::new(right));
+            expr = Expr::Binary(Box::new(expr), operator, Box::new(right), location);
         }
 
         Ok(expr)
     }
 
     fn unary(&mut self) -> Result<Expr, DryadError> {
+        let location = self.current_location();
         if self.match_any_operator(&["!", "-"]) {
             let operator = self.previous_operator().unwrap();
             let right = self.unary()?;
-            return Ok(Expr::Unary(operator, Box::new(right)));
+            return Ok(Expr::Unary(operator, Box::new(right), location));
         }
 
         // Pré-incremento e pré-decremento
         if self.match_any_operator(&["++"]) {
             let expr = self.unary()?;
-            return Ok(Expr::PreIncrement(Box::new(expr)));
+            return Ok(Expr::PreIncrement(Box::new(expr), location));
         }
         
         if self.match_any_operator(&["--"]) {
             let expr = self.unary()?;
-            return Ok(Expr::PreDecrement(Box::new(expr)));
+            return Ok(Expr::PreDecrement(Box::new(expr), location));
         }
 
         self.postfix()
@@ -476,14 +513,15 @@ impl Parser {
         let mut expr = self.primary()?;
 
         loop {
+            let location = self.current_location();
             match self.peek() {
                 // Pós-incremento e pós-decremento
                 Token::Operator(op) if op == "++" || op == "--" => {
                     let operator = op.clone();
                     self.advance();
                     match operator.as_str() {
-                        "++" => expr = Expr::PostIncrement(Box::new(expr)),
-                        "--" => expr = Expr::PostDecrement(Box::new(expr)),
+                        "++" => expr = Expr::PostIncrement(Box::new(expr), location),
+                        "--" => expr = Expr::PostDecrement(Box::new(expr), location),
                         _ => unreachable!(),
                     }
                 }
@@ -495,7 +533,7 @@ impl Parser {
                         return Err(DryadError::new(2071, "Esperado ']' após índice do array"));
                     }
                     self.advance(); // consome ']'
-                    expr = Expr::Index(Box::new(expr), Box::new(index));
+                    expr = Expr::Index(Box::new(expr), Box::new(index), location);
                 }
                 // Acesso a tupla, propriedade ou método: expr.index/property/method
                 Token::Symbol('.') => {
@@ -505,7 +543,7 @@ impl Parser {
                             // Acesso a tupla: expr.index
                             let index = *index_num as usize;
                             self.advance();
-                            expr = Expr::TupleAccess(Box::new(expr), index);
+                            expr = Expr::TupleAccess(Box::new(expr), index, location);
                         }
                         Token::Identifier(property_name) => {
                             // Acesso a propriedade ou chamada de método
@@ -540,10 +578,10 @@ impl Parser {
                                     return Err(DryadError::new(2074, "Esperado ')' após argumentos do método"));
                                 }
                                 
-                                expr = Expr::MethodCall(Box::new(expr), name, args);
+                                expr = Expr::MethodCall(Box::new(expr), name, args, location);
                             } else {
                                 // Property access
-                                expr = Expr::PropertyAccess(Box::new(expr), name);
+                                expr = Expr::PropertyAccess(Box::new(expr), name, location);
                             }
                         }
                         _ => {
@@ -579,7 +617,7 @@ impl Parser {
                         return Err(DryadError::new(2076, "Esperado ')' após argumentos da chamada"));
                     }
                     
-                    expr = Expr::Call(Box::new(expr), args);
+                    expr = Expr::Call(Box::new(expr), args, location);
                 }
                 _ => break,
             }
@@ -589,38 +627,39 @@ impl Parser {
     }
 
     fn primary(&mut self) -> Result<Expr, DryadError> {
+        let location = self.current_location();
         match &self.peek() {
             Token::Boolean(value) => {
                 let val = *value;
                 self.advance();
-                Ok(Expr::Literal(Literal::Bool(val)))
+                Ok(Expr::Literal(Literal::Bool(val), location))
             }
             Token::Number(value) => {
                 let val = *value;
                 self.advance();
-                Ok(Expr::Literal(Literal::Number(val)))
+                Ok(Expr::Literal(Literal::Number(val), location))
             }
             Token::String(value) => {
                 let val = value.clone();
                 self.advance();
-                Ok(Expr::Literal(Literal::String(val)))
+                Ok(Expr::Literal(Literal::String(val), location))
             }
             Token::Literal(value) if value == "null" => {
                 self.advance();
-                Ok(Expr::Literal(Literal::Null))
+                Ok(Expr::Literal(Literal::Null, location))
             }
             Token::Keyword(k) if k == "this" => {
                 self.advance();
-                Ok(Expr::This)
+                Ok(Expr::This(location))
             }
             Token::Keyword(k) if k == "super" => {
                 self.advance();
-                Ok(Expr::Super)
+                Ok(Expr::Super(location))
             }
             Token::Keyword(k) if k == "await" => {
                 self.advance(); // consume 'await'
                 let expr = Box::new(self.unary()?);
-                Ok(Expr::Await(expr))
+                Ok(Expr::Await(expr, location))
             }
             Token::Keyword(k) if k == "mutex" => {
                 self.advance(); // consume 'mutex'
@@ -629,7 +668,7 @@ impl Parser {
                     self.advance(); // consume '('
                     if matches!(self.peek(), Token::Symbol(')')) {
                         self.advance(); // consume ')'
-                        Ok(Expr::MutexCreation)
+                        Ok(Expr::MutexCreation(location))
                     } else {
                         Err(DryadError::new(2029, "Esperado ')' após 'mutex('"))
                     }
@@ -657,7 +696,7 @@ impl Parser {
                     
                     if matches!(self.peek(), Token::Symbol(')')) {
                         self.advance(); // consume ')'
-                        Ok(Expr::ThreadCall(func, args))
+                        Ok(Expr::ThreadCall(func, args, location))
                     } else {
                         Err(DryadError::new(2031, "Esperado ')' após argumentos do thread"))
                     }
@@ -673,7 +712,7 @@ impl Parser {
                 if matches!(self.peek(), Token::Arrow) {
                     self.advance(); // consume '=>'
                     let body = self.expression()?;
-                    return Ok(Expr::Lambda(vec![var_name], Box::new(body)));
+                    return Ok(Expr::Lambda(vec![var_name], Box::new(body), location));
                 }
                 
                 // Check if this is a function call
@@ -704,10 +743,10 @@ impl Parser {
                         return Err(DryadError::new(2018, "Esperado ')' após argumentos"));
                     }
                     
-                    Ok(Expr::Call(Box::new(Expr::Variable(var_name)), args))
+                    Ok(Expr::Call(Box::new(Expr::Variable(var_name, location.clone())), args, location))
                 } else {
                     // Just a variable reference
-                    Ok(Expr::Variable(var_name))
+                    Ok(Expr::Variable(var_name, location))
                 }
             }
             Token::Symbol('[') => {
@@ -728,9 +767,9 @@ impl Parser {
                     if matches!(self.peek(), Token::Arrow) {
                         self.advance(); // consome '=>'
                         let body = self.expression()?;
-                        return Ok(Expr::Lambda(Vec::new(), Box::new(body)));
+                        return Ok(Expr::Lambda(Vec::new(), Box::new(body), location));
                     }
-                    return Ok(Expr::Tuple(Vec::new()));
+                    return Ok(Expr::Tuple(Vec::new(), location));
                 }
                 
                 // Verifica se o primeiro token é um identificador (possível parâmetro de lambda)
@@ -792,7 +831,7 @@ impl Parser {
                         return Err(DryadError::new(2021, "Esperado '=>' após parâmetros da lambda"));
                     }
                     let body = self.expression()?;
-                    return Ok(Expr::Lambda(params, Box::new(body)));
+                    return Ok(Expr::Lambda(params, Box::new(body), location));
                 }
                 
                 // Se não é lambda, parse como expressão/tupla normal
@@ -820,7 +859,7 @@ impl Parser {
                         return Err(DryadError::new(2005, "Esperado ')' após tupla"));
                     }
                     self.advance(); // consome ')'
-                    Ok(Expr::Tuple(elements))
+                    Ok(Expr::Tuple(elements, location))
                 } else {
                     // Expressão agrupada simples
                     if !matches!(self.peek(), Token::Symbol(')')) {
@@ -837,6 +876,7 @@ impl Parser {
     }
 
     fn assignment_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         let name = match self.advance() {
             Token::Identifier(name) => name.clone(),
             _ => return Err(DryadError::new(2012, "Esperado identificador para assignment")),
@@ -846,53 +886,58 @@ impl Parser {
             Token::Symbol('=') => {
                 // Assignment simples: x = value
                 let value = self.expression()?;
-                Ok(Stmt::Assignment(name, value))
+                Ok(Stmt::Assignment(name, value, location))
             }
             Token::Operator(op) if op == "+=" => {
                 // x += value  =>  x = x + value
                 let value = self.expression()?;
                 let assignment_value = Expr::Binary(
-                    Box::new(Expr::Variable(name.clone())),
+                    Box::new(Expr::Variable(name.clone(), self.current_location())),
                     "+".to_string(),
-                    Box::new(value)
+                    Box::new(value),
+                    self.current_location()
                 );
-                Ok(Stmt::Assignment(name, assignment_value))
+                Ok(Stmt::Assignment(name, assignment_value, location))
             }
             Token::Operator(op) if op == "-=" => {
                 // x -= value  =>  x = x - value
                 let value = self.expression()?;
                 let assignment_value = Expr::Binary(
-                    Box::new(Expr::Variable(name.clone())),
+                    Box::new(Expr::Variable(name.clone(), self.current_location())),
                     "-".to_string(),
-                    Box::new(value)
+                    Box::new(value),
+                    self.current_location()
                 );
-                Ok(Stmt::Assignment(name, assignment_value))
+                Ok(Stmt::Assignment(name, assignment_value, location))
             }
             Token::Operator(op) if op == "*=" => {
                 // x *= value  =>  x = x * value
                 let value = self.expression()?;
                 let assignment_value = Expr::Binary(
-                    Box::new(Expr::Variable(name.clone())),
+                    Box::new(Expr::Variable(name.clone(), self.current_location())),
                     "*".to_string(),
-                    Box::new(value)
+                    Box::new(value),
+                    self.current_location()
                 );
-                Ok(Stmt::Assignment(name, assignment_value))
+                Ok(Stmt::Assignment(name, assignment_value, location))
             }
             Token::Operator(op) if op == "/=" => {
                 // x /= value  =>  x = x / value
                 let value = self.expression()?;
                 let assignment_value = Expr::Binary(
-                    Box::new(Expr::Variable(name.clone())),
+                    Box::new(Expr::Variable(name.clone(), self.current_location())),
                     "/".to_string(),
-                    Box::new(value)
+                    Box::new(value),
+                    self.current_location()
                 );
-                Ok(Stmt::Assignment(name, assignment_value))
+                Ok(Stmt::Assignment(name, assignment_value, location))
             }
             _ => Err(DryadError::new(2013, "Operador de assignment inválido")),
         }
     }
 
     fn export_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         // Consome 'export'
         self.advance();
         
@@ -900,15 +945,15 @@ impl Parser {
         match self.peek() {
             Token::Keyword(keyword) if keyword == "function" => {
                 let func_stmt = self.function_declaration()?;
-                Ok(Stmt::Export(Box::new(func_stmt)))
+                Ok(Stmt::Export(Box::new(func_stmt), location))
             }
             Token::Keyword(keyword) if keyword == "class" => {
                 let class_stmt = self.class_declaration()?;
-                Ok(Stmt::Export(Box::new(class_stmt)))
+                Ok(Stmt::Export(Box::new(class_stmt), location))
             }
             Token::Keyword(keyword) if keyword == "let" => {
                 let var_stmt = self.var_declaration()?;
-                Ok(Stmt::Export(Box::new(var_stmt)))
+                Ok(Stmt::Export(Box::new(var_stmt), location))
             }
             _ => {
                 Err(DryadError::new(
@@ -920,6 +965,7 @@ impl Parser {
     }
 
     fn block_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume '{'
         
         let mut statements = Vec::new();
@@ -936,29 +982,47 @@ impl Parser {
         
         self.advance(); // consume '}'
         
-        Ok(Stmt::Block(statements))
+        Ok(Stmt::Block(statements, location))
     }
 
     fn while_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'while'
+        
+        // Expect opening parenthesis: while (
+        if !matches!(self.peek(), Token::Symbol('(')) {
+            return Err(DryadError::new(
+                2050, "Esperado '(' após 'while' - sintaxe: while (condição)"
+            ));
+        }
+        self.advance(); // consume '('
         
         // Parse condition expression
         let condition = self.expression()?;
         
+        // Expect closing parenthesis: )
+        if !matches!(self.peek(), Token::Symbol(')')) {
+            return Err(DryadError::new(
+                2051, "Esperado ')' após condição do while"
+            ));
+        }
+        self.advance(); // consume ')'
+        
         // Expect opening brace for loop body
         if !matches!(self.peek(), Token::Symbol('{')) {
             return Err(DryadError::new(
-                2052, "Esperado '{' após condição do while"
+                2052, "Esperado '{' após parênteses do while"
             ));
         }
         
         // Parse loop body block
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::While(condition, body))
+        Ok(Stmt::While(condition, body, location))
     }
 
     fn do_while_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'do'
         
         // Expect opening brace for loop body
@@ -979,21 +1043,38 @@ impl Parser {
         }
         self.advance(); // consume 'while'
         
+        // Expect opening parenthesis: while (
+        if !matches!(self.peek(), Token::Symbol('(')) {
+            return Err(DryadError::new(
+                2065, "Esperado '(' após 'while' no do-while - sintaxe: do { ... } while (condição);"
+            ));
+        }
+        self.advance(); // consume '('
+        
         // Parse condition expression
         let condition = self.expression()?;
+        
+        // Expect closing parenthesis: )
+        if !matches!(self.peek(), Token::Symbol(')')) {
+            return Err(DryadError::new(
+                2066, "Esperado ')' após condição do do-while"
+            ));
+        }
+        self.advance(); // consume ')'
         
         // Expect semicolon
         if !matches!(self.peek(), Token::Symbol(';')) {
             return Err(DryadError::new(
-                2055, "Esperado ';' após condição do do-while"
+                2067, "Esperado ';' após parênteses do do-while"
             ));
         }
         self.advance(); // consume ';'
         
-        Ok(Stmt::DoWhile(body, condition))
+        Ok(Stmt::DoWhile(body, condition, location))
     }
 
     fn break_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'break'
         
         // Expect semicolon
@@ -1001,10 +1082,11 @@ impl Parser {
             self.advance(); // consume ';'
         }
         
-        Ok(Stmt::Break)
+        Ok(Stmt::Break(location))
     }
 
     fn continue_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'continue'
         
         // Expect semicolon
@@ -1012,14 +1094,22 @@ impl Parser {
             self.advance(); // consume ';'
         }
         
-        Ok(Stmt::Continue)
+        Ok(Stmt::Continue(location))
     }
 
     fn for_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'for'
         
-        // Primeiro vamos verificar se é um foreach (for-in) ou for tradicional
-        // Olhamos adiante: se temos identifier followed by 'in', é foreach
+        // Expect opening parenthesis: for (
+        if !matches!(self.peek(), Token::Symbol('(')) {
+            return Err(DryadError::new(
+                2055, "Esperado '(' após 'for' - sintaxe: for (init; condition; update)"
+            ));
+        }
+        self.advance(); // consume '('
+
+        // Check if it's a foreach (for-in) by looking ahead
         if let Token::Identifier(var_name) = self.peek() {
             let var = var_name.clone();
             let saved_position = self.position;
@@ -1047,25 +1137,24 @@ impl Parser {
                 
                 if !matches!(self.peek(), Token::Symbol('=')) {
                     return Err(DryadError::new(
-                        2056, "Esperado '=' na inicialização do for"
+                        2056, "Esperado '=' na inicialização do for - sintaxe: for (i = 0; ...)"
                     ));
                 }
                 self.advance(); // consume '='
                 
                 let expr = self.expression()?;
-                Some(Box::new(Stmt::Assignment(var, expr)))
+                Some(Box::new(Stmt::Assignment(var, expr, location.clone())))
             } else {
                 return Err(DryadError::new(
-                    2057, "Esperado identificador na inicialização do for"
+                    2057, "Esperado identificador na inicialização do for - sintaxe: for (i = 0; ...)"
                 ));
             }
         };
 
         // Consume primeiro ';'
-        // Consume primeiro ';'
         if !matches!(self.peek(), Token::Symbol(';')) {
             return Err(DryadError::new(
-                2058, "Esperado ';' após inicialização do for"
+                2058, "Esperado ';' após inicialização do for - sintaxe: for (i = 0; condition; ...)"
             ));
         }
         self.advance(); // consume ';'
@@ -1080,54 +1169,88 @@ impl Parser {
         // Consume segundo ';'
         if !matches!(self.peek(), Token::Symbol(';')) {
             return Err(DryadError::new(
-                2059, "Esperado ';' após condição do for"
+                2059, "Esperado ';' após condição do for - sintaxe: for (...; i < 10; update)"
             ));
         }
         self.advance(); // consume ';'
         
         // Parse update (opcional)
-        let update = if matches!(self.peek(), Token::Symbol('{')) {
+        let update = if matches!(self.peek(), Token::Symbol(')')) {
             None
         } else {
-            // Espera uma atribuição: var = expr
+            // Parse assignment or increment/decrement
             if let Token::Identifier(var_name) = self.peek() {
                 let var = var_name.clone();
                 self.advance(); // consume identifier
-                
-                if !matches!(self.peek(), Token::Symbol('=')) {
+
+                // Check for increment/decrement operators
+                if matches!(self.peek(), Token::Operator(ref op) if op == "++" || op == "--") {
+                    let op = match self.peek() {
+                        Token::Operator(o) => o.clone(),
+                        _ => unreachable!()
+                    };
+                    self.advance(); // consume operator
+                    
+                    // Convert increment/decrement to assignment
+                    let expr = if op == "++" {
+                        Expr::Binary(
+                            Box::new(Expr::Variable(var.clone(), location.clone())),
+                            "+".to_string(),
+                            Box::new(Expr::Literal(Literal::Number(1.0), location.clone())),
+                            location.clone()
+                        )
+                    } else {
+                        Expr::Binary(
+                            Box::new(Expr::Variable(var.clone(), location.clone())),
+                            "-".to_string(),
+                            Box::new(Expr::Literal(Literal::Number(1.0), location.clone())),
+                            location.clone()
+                        )
+                    };
+                    Some(Box::new(Stmt::Assignment(var, expr, location.clone())))
+                } else if matches!(self.peek(), Token::Symbol('=')) {
+                    self.advance(); // consume '='
+                    let expr = self.expression()?;
+                    Some(Box::new(Stmt::Assignment(var, expr, location.clone())))
+                } else {
                     return Err(DryadError::new(
-                        2060, "Esperado '=' no update do for"
+                        2060, "Esperado '=', '++' ou '--' no update do for - sintaxe: for (...; ...; i++)"
                     ));
                 }
-                self.advance(); // consume '='
-                
-                let expr = self.expression()?;
-                Some(Box::new(Stmt::Assignment(var, expr)))
             } else {
                 return Err(DryadError::new(
-                    2061, "Esperado identificador no update do for"
+                    2061, "Esperado identificador no update do for - sintaxe: for (...; ...; i++)"
                 ));
             }
         };
+
+        // Expect closing parenthesis: )
+        if !matches!(self.peek(), Token::Symbol(')')) {
+            return Err(DryadError::new(
+                2062, "Esperado ')' após declaração do for - sintaxe: for (init; condition; update)"
+            ));
+        }
+        self.advance(); // consume ')'
         
         // Expect opening brace for loop body
         if !matches!(self.peek(), Token::Symbol('{')) {
             return Err(DryadError::new(
-                2062, "Esperado '{' após declaração do for"
+                2063, "Esperado '{' após parênteses do for"
             ));
         }
         
         // Parse loop body block
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::For(init, condition, update, body))
+        Ok(Stmt::For(init, condition, update, body, location))
     }
 
     fn foreach_statement(&mut self, var_name: String) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         // Já temos o var_name, agora consume 'in'
         if !matches!(self.peek(), Token::Keyword(ref k) if k == "in") {
             return Err(DryadError::new(
-                2063, "Esperado 'in' em foreach loop"
+                2068, "Esperado 'in' em foreach loop - sintaxe: for (item in array)"
             ));
         }
         self.advance(); // consume 'in'
@@ -1135,20 +1258,29 @@ impl Parser {
         // Parse the iterable expression
         let iterable = self.expression()?;
         
+        // Expect closing parenthesis: )
+        if !matches!(self.peek(), Token::Symbol(')')) {
+            return Err(DryadError::new(
+                2069, "Esperado ')' após expressão do foreach - sintaxe: for (item in array)"
+            ));
+        }
+        self.advance(); // consume ')'
+        
         // Expect opening brace for loop body
         if !matches!(self.peek(), Token::Symbol('{')) {
             return Err(DryadError::new(
-                2064, "Esperado '{' após expressão do foreach"
+                2070, "Esperado '{' após parênteses do foreach"
             ));
         }
         
         // Parse loop body block
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::ForEach(var_name, iterable, body))
+        Ok(Stmt::ForEach(var_name, iterable, body, location))
     }
 
     fn function_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'function'
         
         // Parse function name
@@ -1192,10 +1324,11 @@ impl Parser {
         // Parse function body (block)
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::FunctionDeclaration(name, params, body))
+        Ok(Stmt::FunctionDeclaration(name, params, body, location))
     }
     
     fn async_function_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'async'
         
         // Expect 'function'
@@ -1245,10 +1378,11 @@ impl Parser {
         // Parse function body (block)
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::AsyncFunctionDeclaration(name, params, body))
+        Ok(Stmt::AsyncFunctionDeclaration(name, params, body, location))
     }
     
     fn thread_function_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'thread'
         
         // Expect 'function'
@@ -1298,10 +1432,11 @@ impl Parser {
         // Parse function body (block)
         let body = Box::new(self.block_statement()?);
         
-        Ok(Stmt::ThreadFunctionDeclaration(name, params, body))
+        Ok(Stmt::ThreadFunctionDeclaration(name, params, body, location))
     }
     
     fn return_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'return'
         
         // Check if there's an expression to return
@@ -1312,10 +1447,11 @@ impl Parser {
         
         self.consume_semicolon()?;
         
-        Ok(Stmt::Return(value))
+        Ok(Stmt::Return(value, location))
     }
 
     fn class_declaration(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'class'
         
         // Parse class name
@@ -1361,7 +1497,7 @@ impl Parser {
         }
         self.advance(); // consume '}'
         
-        Ok(Stmt::ClassDeclaration(name, parent, members))
+        Ok(Stmt::ClassDeclaration(name, parent, members, location))
     }
     
     fn class_member(&mut self) -> Result<ClassMember, DryadError> {
@@ -1566,7 +1702,7 @@ impl Parser {
 
     fn previous_operator(&self) -> Option<String> {
         if self.position > 0 {
-            if let Token::Operator(op) = &self.tokens[self.position - 1] {
+            if let Token::Operator(op) = &self.tokens[self.position - 1].token {
                 Some(op.clone())
             } else {
                 None
@@ -1580,7 +1716,7 @@ impl Parser {
         if self.position >= self.tokens.len() {
             &Token::Eof
         } else {
-            &self.tokens[self.position]
+            &self.tokens[self.position].token
         }
     }
 
@@ -1588,7 +1724,7 @@ impl Parser {
         if self.position + 1 >= self.tokens.len() {
             &Token::Eof
         } else {
-            &self.tokens[self.position + 1]
+            &self.tokens[self.position + 1].token
         }
     }
 
@@ -1600,6 +1736,7 @@ impl Parser {
     }
 
     fn if_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'if'
         
         // Parse condition expression
@@ -1623,7 +1760,7 @@ impl Parser {
             if matches!(self.peek(), Token::Keyword(keyword) if keyword == "if") {
                 // It's "else if" - parse as nested if statement
                 let else_block = Box::new(self.if_statement()?);
-                Ok(Stmt::IfElse(condition, then_block, else_block))
+                Ok(Stmt::IfElse(condition, then_block, else_block, location))
             } else {
                 // It's just "else" - expect a block
                 if !matches!(self.peek(), Token::Symbol('{')) {
@@ -1632,17 +1769,17 @@ impl Parser {
                     ));
                 }
                 let else_block = Box::new(self.block_statement()?);
-                Ok(Stmt::IfElse(condition, then_block, else_block))
+                Ok(Stmt::IfElse(condition, then_block, else_block, location))
             }
         } else {
             // No else clause
-            Ok(Stmt::If(condition, then_block))
+            Ok(Stmt::If(condition, then_block, location))
         }
     }
 
     fn previous(&self) -> &Token {
         if self.position > 0 {
-            &self.tokens[self.position - 1]
+            &self.tokens[self.position - 1].token
         } else {
             &Token::Eof
         }
@@ -1653,6 +1790,7 @@ impl Parser {
     }
 
     fn parse_array(&mut self) -> Result<Expr, DryadError> {
+        let location = self.current_location();
         self.advance(); // consome '['
         
         let mut elements = Vec::new();
@@ -1660,7 +1798,7 @@ impl Parser {
         // Array vazio
         if matches!(self.peek(), Token::Symbol(']')) {
             self.advance(); // consome ']'
-            return Ok(Expr::Array(elements));
+            return Ok(Expr::Array(elements, location));
         }
         
         // Primeiro elemento
@@ -1683,10 +1821,11 @@ impl Parser {
         }
         self.advance(); // consome ']'
         
-        Ok(Expr::Array(elements))
+        Ok(Expr::Array(elements, location))
     }
 
     fn parse_object_literal(&mut self) -> Result<Expr, DryadError> {
+        let location = self.current_location();
         self.advance(); // consome '{'
         
         let mut properties = Vec::new();
@@ -1694,7 +1833,7 @@ impl Parser {
         // Objeto vazio
         if matches!(self.peek(), Token::Symbol('}')) {
             self.advance(); // consome '}'
-            return Ok(Expr::ObjectLiteral(properties));
+            return Ok(Expr::ObjectLiteral(properties, location));
         }
         
         // Primeira propriedade
@@ -1717,7 +1856,7 @@ impl Parser {
         }
         self.advance(); // consome '}'
         
-        Ok(Expr::ObjectLiteral(properties))
+        Ok(Expr::ObjectLiteral(properties, location))
     }
 
     fn parse_object_property(&mut self) -> Result<crate::ast::ObjectProperty, DryadError> {
@@ -1777,6 +1916,7 @@ impl Parser {
     }
 
     fn try_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'try'
         
         // Parse try block
@@ -1844,10 +1984,11 @@ impl Parser {
             ));
         }
         
-        Ok(Stmt::Try(try_block, catch_clause, finally_clause))
+        Ok(Stmt::Try(try_block, catch_clause, finally_clause, location))
     }
 
     fn throw_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         self.advance(); // consume 'throw'
         
         // Parse expression to throw
@@ -1858,20 +1999,21 @@ impl Parser {
             self.advance(); // consume ';'
         }
         
-        Ok(Stmt::Throw(expr))
+        Ok(Stmt::Throw(expr, location))
     }
 
     fn property_assignment_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         // Parse object expression (could be 'this' or identifier)
         let object_expr = match self.peek() {
             Token::Keyword(k) if k == "this" => {
                 self.advance(); // consume 'this'
-                Expr::This
+                Expr::This(self.current_location())
             }
             Token::Identifier(name) => {
                 let var_name = name.clone();
                 self.advance(); // consume identifier
-                Expr::Variable(var_name)
+                Expr::Variable(var_name, self.current_location())
             }
             _ => return Err(DryadError::new(2097, "Esperado 'this' ou identificador para property assignment")),
         };
@@ -1901,16 +2043,17 @@ impl Parser {
         // Parse value expression
         let value_expr = self.expression()?;
         
-        Ok(Stmt::PropertyAssignment(object_expr, property_name, value_expr))
+        Ok(Stmt::PropertyAssignment(object_expr, property_name, value_expr, location))
     }
 
     fn index_assignment_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         // Parse array/object expression (should be identifier)
         let array_expr = match self.peek() {
             Token::Identifier(name) => {
                 let var_name = name.clone();
                 self.advance(); // consume identifier
-                Expr::Variable(var_name)
+                Expr::Variable(var_name, self.current_location())
             }
             _ => return Err(DryadError::new(2101, "Esperado identificador para index assignment")),
         };
@@ -1939,10 +2082,11 @@ impl Parser {
         // Parse value expression
         let value_expr = self.expression()?;
         
-        Ok(Stmt::IndexAssignment(array_expr, index_expr, value_expr))
+        Ok(Stmt::IndexAssignment(array_expr, index_expr, value_expr, location))
     }
 
     fn use_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
         // Consome 'use'
         self.advance();
         
@@ -1952,12 +2096,172 @@ impl Parser {
                 let module_path = path.clone();
                 self.advance(); // consome a string
                 self.consume_semicolon()?; // consome o ponto e vírgula opcional
-                Ok(Stmt::Use(module_path))
+                Ok(Stmt::Use(module_path, location))
             }
             _ => {
                 Err(DryadError::new(
                     4002,
                     "Use deve ser seguido por uma string com o caminho do módulo"
+                ))
+            }
+        }
+    }
+
+    fn import_statement(&mut self) -> Result<Stmt, DryadError> {
+        let location = self.current_location();
+        // Consome 'import'
+        self.advance();
+        
+        // Três casos:
+        // 1. import "module";                    // side effect
+        // 2. import * as name from "module";     // namespace
+        // 3. import { x, y } from "module";      // named
+        
+        match self.peek() {
+            Token::String(path) => {
+                // Caso 1: import "module";
+                let module_path = path.clone();
+                self.advance();
+                self.consume_semicolon()?;
+                Ok(Stmt::Import(ImportKind::SideEffect, module_path, location))
+            }
+            Token::Operator(op) if op == "*" => {
+                // Caso 2: import * as name from "module";
+                self.advance(); // consome '*'
+                
+                // Espera 'as'
+                if let Token::Keyword(kw) = self.peek() {
+                    if kw != "as" {
+                        return Err(DryadError::new(
+                            4002,
+                            "Esperado 'as' após '*' no import"
+                        ));
+                    }
+                    self.advance(); // consome 'as'
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado 'as' após '*' no import"
+                    ));
+                }
+                
+                // Espera identificador do namespace
+                let namespace = if let Token::Identifier(name) = self.peek() {
+                    let ns = name.clone();
+                    self.advance();
+                    ns
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado identificador após 'as' no import"
+                    ));
+                };
+                
+                // Espera 'from'
+                if let Token::Keyword(kw) = self.peek() {
+                    if kw != "from" {
+                        return Err(DryadError::new(
+                            4002,
+                            "Esperado 'from' no import"
+                        ));
+                    }
+                    self.advance(); // consome 'from'
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado 'from' no import"
+                    ));
+                }
+                
+                // Espera string do módulo
+                let module_path = if let Token::String(path) = self.peek() {
+                    let p = path.clone();
+                    self.advance();
+                    p
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado string com caminho do módulo após 'from'"
+                    ));
+                };
+                
+                self.consume_semicolon()?;
+                Ok(Stmt::Import(ImportKind::Namespace(namespace), module_path, location))
+            }
+            Token::Symbol('{') => {
+                // Caso 3: import { x, y } from "module";
+                self.advance(); // consome '{'
+                
+                let mut imports = Vec::new();
+                
+                loop {
+                    // Espera identificador
+                    if let Token::Identifier(name) = self.peek() {
+                        imports.push(name.clone());
+                        self.advance();
+                    } else {
+                        return Err(DryadError::new(
+                            4002,
+                            "Esperado identificador na lista de imports"
+                        ));
+                    }
+                    
+                    // Verifica vírgula ou fecha chaves
+                    match self.peek() {
+                        Token::Symbol(',') => {
+                            self.advance();
+                            // Permite vírgula final opcional
+                            if matches!(self.peek(), Token::Symbol('}')) {
+                                break;
+                            }
+                        }
+                        Token::Symbol('}') => break,
+                        _ => {
+                            return Err(DryadError::new(
+                                4002,
+                                "Esperado ',' ou '}' na lista de imports"
+                            ));
+                        }
+                    }
+                }
+                
+                self.advance(); // consome '}'
+                
+                // Espera 'from'
+                if let Token::Keyword(kw) = self.peek() {
+                    if kw != "from" {
+                        return Err(DryadError::new(
+                            4002,
+                            "Esperado 'from' no import"
+                        ));
+                    }
+                    self.advance(); // consome 'from'
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado 'from' no import"
+                    ));
+                }
+                
+                // Espera string do módulo
+                let module_path = if let Token::String(path) = self.peek() {
+                    let p = path.clone();
+                    self.advance();
+                    p
+                } else {
+                    return Err(DryadError::new(
+                        4002,
+                        "Esperado string com caminho do módulo após 'from'"
+                    ));
+                };
+                
+                self.consume_semicolon()?;
+                Ok(Stmt::Import(ImportKind::Named(imports), module_path, location))
+            }
+            _ => {
+                Err(DryadError::new(
+                    4002,
+                    "Import deve ser seguido por '{', '*' ou string"
                 ))
             }
         }

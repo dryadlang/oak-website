@@ -1,13 +1,13 @@
-use dryad_parser::{Parser, ast::{Stmt, Expr}};
-use dryad_lexer::{Lexer, Token};
+use dryad_parser::{Parser, ast::Stmt};
+use dryad_lexer::{Lexer, Token, TokenWithLocation};
 
-fn parse_tokens(source: &str) -> Vec<Token> {
+fn parse_tokens(source: &str) -> Vec<TokenWithLocation> {
     let mut lexer = Lexer::new(source);
     let mut tokens = Vec::new();
     loop {
         match lexer.next_token() {
             Ok(token) => {
-                if matches!(token, Token::Eof) {
+                if matches!(token.token, Token::Eof) {
                     tokens.push(token);
                     break;
                 }
@@ -26,7 +26,7 @@ fn test_parse_empty_block() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert!(statements.is_empty());
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
@@ -40,9 +40,9 @@ fn test_parse_single_statement_block() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 1);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -55,11 +55,11 @@ fn test_parse_multiple_statements_block() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 3);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
-        assert!(matches!(statements[1], Stmt::VarDeclaration(_, _)));
-        assert!(matches!(statements[2], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
+        assert!(matches!(statements[1], Stmt::VarDeclaration(_, _, _)));
+        assert!(matches!(statements[2], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -72,21 +72,21 @@ fn test_parse_nested_blocks() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 2);
         
         // First nested block
-        if let Stmt::Block(inner1) = &statements[0] {
+        if let Stmt::Block(inner1, _) = &statements[0] {
             assert_eq!(inner1.len(), 1);
-            assert!(matches!(inner1[0], Stmt::VarDeclaration(_, _)));
+            assert!(matches!(inner1[0], Stmt::VarDeclaration(_, _, _)));
         } else {
             panic!("Expected first nested Block statement");
         }
         
         // Second nested block
-        if let Stmt::Block(inner2) = &statements[1] {
+        if let Stmt::Block(inner2, _) = &statements[1] {
             assert_eq!(inner2.len(), 1);
-            assert!(matches!(inner2[0], Stmt::VarDeclaration(_, _)));
+            assert!(matches!(inner2[0], Stmt::VarDeclaration(_, _, _)));
         } else {
             panic!("Expected second nested Block statement");
         }
@@ -102,15 +102,15 @@ fn test_parse_deeply_nested_blocks() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(level1) = &program.statements[0] {
+    if let Stmt::Block(level1, _) = &program.statements[0] {
         assert_eq!(level1.len(), 1);
         
-        if let Stmt::Block(level2) = &level1[0] {
+        if let Stmt::Block(level2, _) = &level1[0] {
             assert_eq!(level2.len(), 1);
             
-            if let Stmt::Block(level3) = &level2[0] {
+            if let Stmt::Block(level3, _) = &level2[0] {
                 assert_eq!(level3.len(), 1);
-                assert!(matches!(level3[0], Stmt::VarDeclaration(_, _)));
+                assert!(matches!(level3[0], Stmt::VarDeclaration(_, _, _)));
             } else {
                 panic!("Expected level 3 Block statement");
             }
@@ -129,11 +129,11 @@ fn test_parse_block_with_expressions() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 3);
-        assert!(matches!(statements[0], Stmt::Expression(_)));
-        assert!(matches!(statements[1], Stmt::Expression(_)));
-        assert!(matches!(statements[2], Stmt::Expression(_)));
+        assert!(matches!(statements[0], Stmt::Expression(_, _)));
+        assert!(matches!(statements[1], Stmt::Expression(_, _)));
+        assert!(matches!(statements[2], Stmt::Expression(_, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -146,11 +146,11 @@ fn test_parse_block_with_mixed_statements() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 3);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
-        assert!(matches!(statements[1], Stmt::Expression(_)));
-        assert!(matches!(statements[2], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
+        assert!(matches!(statements[1], Stmt::Expression(_, _)));
+        assert!(matches!(statements[2], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -163,10 +163,10 @@ fn test_parse_block_whitespace_handling() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 2);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
-        assert!(matches!(statements[1], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
+        assert!(matches!(statements[1], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -179,9 +179,9 @@ fn test_parse_block_with_trailing_semicolon() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 1);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -195,9 +195,9 @@ fn test_parse_block_without_trailing_semicolon() {
     let program = parser.parse().unwrap();
     
     assert_eq!(program.statements.len(), 1);
-    if let Stmt::Block(statements) = &program.statements[0] {
+    if let Stmt::Block(statements, _) = &program.statements[0] {
         assert_eq!(statements.len(), 1);
-        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements[0], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected Block statement, got {:?}", program.statements[0]);
     }
@@ -221,17 +221,17 @@ fn test_multiple_separate_blocks() {
     assert_eq!(program.statements.len(), 2);
     
     // First block
-    if let Stmt::Block(statements1) = &program.statements[0] {
+    if let Stmt::Block(statements1, _) = &program.statements[0] {
         assert_eq!(statements1.len(), 1);
-        assert!(matches!(statements1[0], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements1[0], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected first Block statement");
     }
     
     // Second block
-    if let Stmt::Block(statements2) = &program.statements[1] {
+    if let Stmt::Block(statements2, _) = &program.statements[1] {
         assert_eq!(statements2.len(), 1);
-        assert!(matches!(statements2[0], Stmt::VarDeclaration(_, _)));
+        assert!(matches!(statements2[0], Stmt::VarDeclaration(_, _, _)));
     } else {
         panic!("Expected second Block statement");
     }
@@ -245,7 +245,7 @@ fn test_empty_blocks_sequence() {
     
     assert_eq!(program.statements.len(), 3);
     for stmt in &program.statements {
-        if let Stmt::Block(statements) = stmt {
+        if let Stmt::Block(statements, _) = stmt {
             assert!(statements.is_empty());
         } else {
             panic!("Expected Block statement");

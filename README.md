@@ -18,11 +18,11 @@ O **Oak** é o gerenciador de pacotes oficial da linguagem Dryad, oferecendo uma
 | Componente | Tecnologia | Porta | Status |
 |------------|------------|-------|--------|
 | **🛠️ Oak CLI** | Rust + Dryad Runtime | - | ✅ Funcional |
-| **🌐 Registry API** | Node.js + Express | 4000 | ✅ Funcional |
-| **🎨 Web Interface** | Laravel 12 + Bootstrap | 8000 | ✅ Funcional |
-| **🗄️ Database** | PostgreSQL 16 | 5432 | ✅ Configurado |
-| **🔄 Nginx Proxy** | Nginx Alpine | 80 | ✅ Configurado |
-| **⚡ Cache** | Redis 7 | 6379 | ✅ Opcional |
+| **🌐 Registry API** | Next.js + TypeScript | 4000 | ✅ Funcional |
+| **🎨 Registry Frontend** | Next.js + Tailwind CSS | 3001 | ✅ Funcional |
+| **🎨 Web Interface** | Laravel 12 + Bootstrap | 7800 | ✅ Funcional |
+| **🗄️ Database** | MariaDB | 7832 | ✅ Configurado |
+| **🔄 Git Server** | Gogs | 10880 | ✅ Configurado |
 
 ## 🚀 Deploy Rápido (5 minutos)
 
@@ -45,7 +45,8 @@ chmod +x deploy.sh
 ```
 
 ### URLs após o deploy
-- 🌐 **Frontend**: http://localhost:8000
+- 🌐 **Registry Frontend**: http://localhost:3001
+- 🌐 **Laravel Frontend**: http://localhost:8000
 - 🔧 **Registry API**: http://localhost:4000
 - 📊 **Health Check**: http://localhost:4000/api/health
 
@@ -59,11 +60,18 @@ cargo run --bin oak install matematica-utils
 cargo run --bin oak registry test
 ```
 
-### Registry API (Standalone)
+### Registry API Next.js (Standalone)
 ```bash
-cd registry-server/registry-api
+cd registry-nextjs
 npm install
-npm start
+npm run dev
+```
+
+### Registry Frontend Next.js (Standalone)
+```bash
+cd registry-frontend
+npm install
+npm run dev
 ```
 
 ### Laravel Web (Standalone)
@@ -79,7 +87,8 @@ php artisan serve --port=8000
 oak-package-manager/
 ├── 🦀 dryad_base/           # Oak CLI (Rust)
 ├── 🌐 dryad-web/            # Laravel Frontend
-├── 🔧 registry-server/      # Node.js Registry API  
+├── 🔧 registry-nextjs/      # Next.js Registry API
+├── 🎨 registry-frontend/    # Next.js Registry Frontend
 ├── 📦 registry/             # Dados de exemplo
 ├── 🐳 docker-compose.yml    # Orquestração
 ├── 🚀 deploy.bat/.sh        # Scripts de deploy

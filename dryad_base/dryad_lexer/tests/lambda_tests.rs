@@ -6,7 +6,7 @@ use dryad_lexer::{Lexer, token::Token};
 fn test_arrow_token() {
     let mut lexer = Lexer::new("=>");
     let token = lexer.next_token().unwrap();
-    assert_eq!(token, Token::Arrow);
+    assert_eq!(token.token, Token::Arrow);
 }
 
 #[test]
@@ -15,8 +15,8 @@ fn test_lambda_single_param() {
     
     let tokens: Vec<Token> = std::iter::from_fn(|| {
         match lexer.next_token() {
-            Ok(Token::Eof) => None,
-            Ok(token) => Some(token),
+            Ok(tok) if tok.token == Token::Eof => None,
+            Ok(tok) => Some(tok.token),
             Err(_) => None,
         }
     }).collect();
@@ -36,8 +36,8 @@ fn test_lambda_multiple_params() {
     
     let tokens: Vec<Token> = std::iter::from_fn(|| {
         match lexer.next_token() {
-            Ok(Token::Eof) => None,
-            Ok(token) => Some(token),
+            Ok(tok) if tok.token == Token::Eof => None,
+            Ok(tok) => Some(tok.token),
             Err(_) => None,
         }
     }).collect();
@@ -61,8 +61,8 @@ fn test_lambda_assignment() {
     
     let tokens: Vec<Token> = std::iter::from_fn(|| {
         match lexer.next_token() {
-            Ok(Token::Eof) => None,
-            Ok(token) => Some(token),
+            Ok(tok) if tok.token == Token::Eof => None,
+            Ok(tok) => Some(tok.token),
             Err(_) => None,
         }
     }).collect();
@@ -86,8 +86,8 @@ fn test_lambda_zero_params() {
     
     let tokens: Vec<Token> = std::iter::from_fn(|| {
         match lexer.next_token() {
-            Ok(Token::Eof) => None,
-            Ok(token) => Some(token),
+            Ok(tok) if tok.token == Token::Eof => None,
+            Ok(tok) => Some(tok.token),
             Err(_) => None,
         }
     }).collect();
@@ -106,8 +106,8 @@ fn test_lambda_complex_expression() {
     
     let tokens: Vec<Token> = std::iter::from_fn(|| {
         match lexer.next_token() {
-            Ok(Token::Eof) => None,
-            Ok(token) => Some(token),
+            Ok(tok) if tok.token == Token::Eof => None,
+            Ok(tok) => Some(tok.token),
             Err(_) => None,
         }
     }).collect();

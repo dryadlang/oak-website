@@ -1,0 +1,548 @@
+// ===================================================
+// GREENLEAF - Funções Científicas (SciPy-like)
+// ===================================================
+// 
+// Implementação básica de funções científicas
+// Inspirado em SciPy, mas simplificado
+//
+// Funcionalidades:
+// - Funções trigonométricas
+// - Funções exponenciais e logarítmicas
+// - Funções especiais
+// - Constantes matemáticas
+//
+// ===================================================
+
+// Constantes matemáticas
+const PI = 3.141592653589793;
+const E = 2.718281828459045;
+const GOLDEN_RATIO = 1.618033988749895;
+
+// Funções trigonométricas (aproximações usando séries)
+
+// Seno usando série de Taylor
+function sin(x) {
+    // Normalizar para [-pi, pi]
+    x = x % (2 * PI);
+    if (x > PI) x -= 2 * PI;
+    if (x < -PI) x += 2 * PI;
+    
+    let result = x;
+    let term = x;
+    let n = 1;
+    for (let i = 0; i < 10; i++) {  // 10 termos para boa precisão
+        n += 2;
+        term *= -x * x / (n * (n - 1));
+        result += term;
+    }
+    return result;
+}
+
+// Cosseno
+function cos(x) {
+    return sin(x + PI/2);
+}
+
+// Tangente
+function tan(x) {
+    return sin(x) / cos(x);
+}
+
+// Arco seno (aproximado)
+function asin(x) {
+    if (x < -1 || x > 1) return 0;  // Inválido
+    let result = x;
+    let term = x;
+    let n = 1;
+    for (let i = 0; i < 10; i++) {
+        term *= x * x * (2*n) * (2*n) / ((2*n + 1) * (2*n + 2));
+        result += term / (2*n + 1);
+        n++;
+    }
+    return result;
+}
+
+// Arco cosseno
+function acos(x) {
+    return PI/2 - asin(x);
+}
+
+// Funções exponenciais e logarítmicas
+
+// Exponencial usando série de Taylor
+function exp(x) {
+    let result = 1;
+    let term = 1;
+    for (let n = 1; n < 20; n++) {
+        term *= x / n;
+        result += term;
+    }
+    return result;
+}
+
+// Logaritmo natural (usando série para |x-1| < 1)
+function ln(x) {
+    if (x <= 0) return 0;  // Inválido
+    if (x == 1) return 0;
+    
+    let y = (x - 1) / (x + 1);
+    let result = 0;
+    let term = y;
+    let n = 1;
+    for (let i = 0; i < 20; i++) {
+        result += term / n;
+        term *= y * y;
+        n += 2;
+    }
+    return 2 * result;
+}
+
+// Logaritmo base 10
+function log10(x) {
+    return ln(x) / ln(10);
+}
+
+// Potência
+function pow(base, exp) {
+    if (exp == 0) return 1;
+    if (base == 0) return 0;
+    
+    // Para expoentes inteiros positivos
+    if (exp == floor(exp) && exp > 0) {
+        let result = 1;
+        for (let i = 0; i < exp; i++) {
+            result *= base;
+        }
+        return result;
+    }
+    
+    // Para outros casos, usar exp e ln
+    return exp(exp * ln(base));
+}
+
+// Raiz quadrada (método de Newton)
+function sqrt(x) {
+    if (x < 0) return 0;  // Inválido
+    if (x == 0 || x == 1) return x;
+    
+    let guess = x / 2;
+    for (let i = 0; i < 20; i++) {
+        guess = (guess + x / guess) / 2;
+    }
+    return guess;
+}
+
+// Funções hiperbólicas
+function sinh(x) {
+    return (exp(x) - exp(-x)) / 2;
+}
+
+function cosh(x) {
+    return (exp(x) + exp(-x)) / 2;
+}
+
+function tanh(x) {
+    return sinh(x) / cosh(x);
+}
+
+// Funções especiais
+
+// Fatorial
+function factorial(n) {
+    if (n < 0) return 0;
+    if (n == 0 || n == 1) return 1;
+    let result = 1;
+    for (let i = 2; i <= n; i++) {
+        result *= i;
+    }
+    return result;
+}
+
+// Função gamma (aproximada para inteiros)
+function gamma(n) {
+    if (n == 1) return 1;
+    if (n == 0.5) return sqrt(PI);
+    if (n == floor(n)) return factorial(n - 1);
+    return 0;  // Aproximação simples
+}
+
+// Função erro (aproximada)
+function erf(x) {
+    let a1 =  0.254829592;
+    let a2 = -0.284496736;
+    let a3 =  1.421413741;
+    let a4 = -1.453152027;
+    let a5 =  1.061405429;
+    let p  =  0.3275911;
+    
+    let sign = x < 0 ? -1 : 1;
+    x = abs(x);
+    
+    let t = 1 / (1 + p * x);
+    let y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * exp(-x * x);
+    
+    return sign * y;
+}
+
+// Função erro complementar
+function erfc(x) {
+    return 1 - erf(x);
+}
+
+// Funções de Bessel (aproximadas, muito simplificadas)
+
+// Bessel J0 (primeira espécie, ordem 0)
+function bessel_j0(x) {
+    let result = 1;
+    let term = 1;
+    for (let k = 1; k < 10; k++) {
+        term *= -x * x / (4 * k * k);
+        result += term;
+    }
+    return result;
+}
+
+// Constantes adicionais
+const EULER_GAMMA = 0.5772156649015329;
+const CATALAN = 0.915965594177219;
+
+// Números de Bernoulli (primeiros)
+const BERNOULLI = [1, -0.5, 1/6, 0, -1/30, 0, 1/42, 0, -1/30, 0, 5/66];
+
+// Função zeta de Riemann (aproximada para s > 1)
+function zeta(s) {
+    if (s <= 1) return 0;  // Divergente
+    let result = 0;
+    for (let n = 1; n < 100; n++) {
+        result += 1 / pow(n, s);
+    }
+    return result;
+}
+
+// Integral numérica simples (método do trapézio)
+function integrate_numerical(func, a, b, n) {
+    if (n == null) n = 100;
+    let h = (b - a) / n;
+    let result = (func(a) + func(b)) / 2;
+    
+    for (let i = 1; i < n; i++) {
+        result += func(a + i * h);
+    }
+    
+    return result * h;
+}
+
+// Derivada numérica (diferenças finitas)
+function derivative_numerical(func, x, h) {
+    if (h == null) h = 0.0001;
+    return (func(x + h) - func(x - h)) / (2 * h);
+}
+
+// Raiz de função (método da bisseção)
+function find_root(func, a, b, tol) {
+    if (tol == null) tol = 0.0001;
+    if (func(a) * func(b) >= 0) return null;  // Não há raiz no intervalo
+    
+    let c;
+    while ((b - a) >= tol) {
+        c = (a + b) / 2;
+        if (func(c) == 0) break;
+        if (func(c) * func(a) < 0) {
+            b = c;
+        } else {
+            a = c;
+        }
+    }
+    return c;
+}
+
+// ===================================================
+// FUNÇÕES CIENTÍFICAS EXPANDIDAS
+// ===================================================
+
+// Secante
+export function sec(x) {
+    return 1 / cos(x);
+}
+
+// Cossecante
+export function csc(x) {
+    return 1 / sin(x);
+}
+
+// Cotangente
+export function cot(x) {
+    return 1 / tan(x);
+}
+
+// Arco tangente (atan)
+export function atan(x) {
+    // Série de Taylor para |x| <= 1
+    if (x > 1 || x < -1) {
+        if (x > 1) {
+            return PI / 2 - atan(1 / x);
+        } else {
+            return -PI / 2 - atan(1 / x);
+        }
+    }
+    
+    let result = x;
+    let term = x;
+    
+    for (let n = 1; n < 20; n++) {
+        term = term * (-x * x);
+        result = result + term / (2 * n + 1);
+    }
+    
+    return result;
+}
+
+// Arco tangente de 2 argumentos
+export function atan2(y, x) {
+    if (x > 0) {
+        return atan(y / x);
+    } else if (x < 0 && y >= 0) {
+        return atan(y / x) + PI;
+    } else if (x < 0 && y < 0) {
+        return atan(y / x) - PI;
+    } else if (x == 0 && y > 0) {
+        return PI / 2;
+    } else if (x == 0 && y < 0) {
+        return -PI / 2;
+    }
+    return 0;  // indefinido quando x=0 e y=0
+}
+
+// Seno hiperbólico melhorado
+export function sinh_improved(x) {
+    let e_x = exp(x);
+    let e_neg_x = exp(-x);
+    return (e_x - e_neg_x) / 2;
+}
+
+// Cosseno hiperbólico melhorado
+export function cosh_improved(x) {
+    let e_x = exp(x);
+    let e_neg_x = exp(-x);
+    return (e_x + e_neg_x) / 2;
+}
+
+// Tangente hiperbólica melhorada
+export function tanh_improved(x) {
+    let e_2x = exp(2 * x);
+    return (e_2x - 1) / (e_2x + 1);
+}
+
+// Arco seno hiperbólico
+export function asinh(x) {
+    return ln(x + sqrt(x * x + 1));
+}
+
+// Arco cosseno hiperbólico
+export function acosh(x) {
+    if (x < 1) {
+        return 0;  // Indefinido para x < 1
+    }
+    return ln(x + sqrt(x * x - 1));
+}
+
+// Arco tangente hiperbólica
+export function atanh(x) {
+    if (x <= -1 || x >= 1) {
+        return 0;  // Indefinido
+    }
+    return 0.5 * ln((1 + x) / (1 - x));
+}
+
+// Logaritmo de base 2
+export function log2(x) {
+    return ln(x) / ln(2);
+}
+
+// Logaritmo de base arbitrária
+export function logbase(x, base) {
+    return ln(x) / ln(base);
+}
+
+// Raiz quadrada melhorada (método de Newton)
+export function sqrt_improved(x) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x == 0) {
+        return 0;
+    }
+    
+    let guess = x / 2;
+    let prev = 0;
+    
+    for (let i = 0; i < 10; i++) {
+        prev = guess;
+        guess = (guess + x / guess) / 2;
+        
+        let diff = guess - prev;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        if (diff < 0.000001) {
+            break;
+        }
+    }
+    
+    return guess;
+}
+
+// Raiz cúbica
+export function cbrt(x) {
+    if (x == 0) {
+        return 0;
+    }
+    
+    let sign = 1;
+    if (x < 0) {
+        sign = -1;
+        x = -x;
+    }
+    
+    let guess = x / 3;
+    
+    for (let i = 0; i < 10; i++) {
+        let prev = guess;
+        guess = (2 * guess + x / (guess * guess)) / 3;
+        
+        let diff = guess - prev;
+        if (diff < 0) {
+            diff = -diff;
+        }
+        if (diff < 0.000001) {
+            break;
+        }
+    }
+    
+    return sign * guess;
+}
+
+// Valor absoluto
+export function abs(x) {
+    if (x < 0) {
+        return -x;
+    }
+    return x;
+}
+
+// Sinal
+export function sign(x) {
+    if (x > 0) {
+        return 1;
+    } else if (x < 0) {
+        return -1;
+    }
+    return 0;
+}
+
+// Máximo de dois números
+export function max(a, b) {
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
+
+// Mínimo de dois números
+export function min(a, b) {
+    if (a < b) {
+        return a;
+    }
+    return b;
+}
+
+// Truncar para inteiro
+export function trunc(x) {
+    if (x >= 0) {
+        return x;
+    } else {
+        return x;
+    }
+}
+
+// Arredondar
+export function round(x) {
+    if (x >= 0) {
+        return x + 0.5;
+    } else {
+        return x - 0.5;
+    }
+}
+
+// Teto (menor inteiro >= x)
+export function ceil(x) {
+    let truncated = trunc(x);
+    if (x > truncated) {
+        return truncated + 1;
+    }
+    return truncated;
+}
+
+// Piso (maior inteiro <= x)
+export function floor(x) {
+    let truncated = trunc(x);
+    if (x < truncated) {
+        return truncated - 1;
+    }
+    return truncated;
+}
+
+// Módulo (resto da divisão)
+export function mod(a, b) {
+    let quotient = trunc(a / b);
+    return a - quotient * b;
+}
+
+// Máximo Divisor Comum (Euclidiano)
+export function gcd(a, b) {
+    a = abs(a);
+    b = abs(b);
+    
+    while (b != 0) {
+        let temp = b;
+        b = mod(a, b);
+        a = temp;
+    }
+    
+    return a;
+}
+
+// Mínimo Múltiplo Comum
+export function lcm(a, b) {
+    return abs(a * b) / gcd(a, b);
+}
+
+// Interpolação linear
+export function lerp(a, b, t) {
+    return a + t * (b - a);
+}
+
+// Clamp (limitar valor)
+export function clamp(x, min_val, max_val) {
+    if (x < min_val) {
+        return min_val;
+    } else if (x > max_val) {
+        return max_val;
+    }
+    return x;
+}
+
+// Normalizar valor para [0, 1]
+export function normalize_value(x, min_val, max_val) {
+    return (x - min_val) / (max_val - min_val);
+}
+
+// Converter graus para radianos
+export function deg2rad(degrees) {
+    return degrees * PI / 180;
+}
+
+// Converter radianos para graus
+export function rad2deg(radians) {
+    return radians * 180 / PI;
+}

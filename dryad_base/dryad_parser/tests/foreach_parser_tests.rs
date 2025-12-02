@@ -1,16 +1,15 @@
 // crates/dryad_parser/tests/foreach_parser_tests.rs
 use dryad_parser::{Parser, ast::{Stmt, Expr, Literal}};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_tokens(input: &str) -> dryad_parser::ast::Program {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -19,18 +18,18 @@ fn parse_tokens(input: &str) -> dryad_parser::ast::Program {
 
 #[test]
 fn test_foreach_with_array_literal() {
-    let program = parse_tokens("for item in [1, 2, 3] { item = item + 1; }");
+    let program = parse_tokens("for (item in [1, 2, 3]) { item = item + 1; }");
     
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ForEach(var, iterable, _body) => {
+        Stmt::ForEach(var, iterable, _body, _) => {
             assert_eq!(var, "item");
             match iterable {
-                Expr::Array(elements) => {
+                Expr::Array(elements, _) => {
                     assert_eq!(elements.len(), 3);
                     match &elements[0] {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 1.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 1.0),
                         _ => panic!("Expected number literal"),
                     }
                 },
@@ -43,15 +42,15 @@ fn test_foreach_with_array_literal() {
 
 #[test]
 fn test_foreach_with_variable() {
-    let program = parse_tokens("for x in lista { x = x + 1; }");
+    let program = parse_tokens("for (x in lista) { x = x + 1; }");
     
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ForEach(var, iterable, _body) => {
+        Stmt::ForEach(var, iterable, _body, _) => {
             assert_eq!(var, "x");
             match iterable {
-                Expr::Variable(name) => assert_eq!(name, "lista"),
+                Expr::Variable(name, _) => assert_eq!(name, "lista"),
                 _ => panic!("Expected variable expression"),
             }
         },
@@ -61,18 +60,18 @@ fn test_foreach_with_variable() {
 
 #[test]
 fn test_foreach_with_tuple_literal() {
-    let program = parse_tokens("for element in (1, \"test\", true) { element = element + 1; }");
+    let program = parse_tokens("for (element in (1, \"test\", true)) { element = element + 1; }");
     
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ForEach(var, iterable, _body) => {
+        Stmt::ForEach(var, iterable, _body, _) => {
             assert_eq!(var, "element");
             match iterable {
-                Expr::Tuple(elements) => {
+                Expr::Tuple(elements, _) => {
                     assert_eq!(elements.len(), 3);
                     match &elements[1] {
-                        Expr::Literal(Literal::String(s)) => assert_eq!(s, "test"),
+                        Expr::Literal(Literal::String(s), _) => assert_eq!(s, "test"),
                         _ => panic!("Expected string literal"),
                     }
                 },
@@ -86,33 +85,33 @@ fn test_foreach_with_tuple_literal() {
 // Teste removido temporariamente até implementar function calls
 // #[test]
 // fn test_foreach_with_function_call() {
-//     let program = parse_tokens("for item in getItems() { process(item); }");
+//     let program = parse_tokens("for (item in getItems()) { process(item); }");
 //     ...
 // }
 
 #[test]
 fn test_nested_foreach() {
-    let program = parse_tokens("for outer in lists { for inner in outer { inner = inner + 1; } }");
+    let program = parse_tokens("for (outer in lists) { for (inner in outer) { inner = inner + 1; } }");
     
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ForEach(var, iterable, body) => {
+        Stmt::ForEach(var, iterable, body, _) => {
             assert_eq!(var, "outer");
             match iterable {
-                Expr::Variable(name) => assert_eq!(name, "lists"),
+                Expr::Variable(name, _) => assert_eq!(name, "lists"),
                 _ => panic!("Expected variable expression"),
             }
             
             // Check nested foreach in body
             match body.as_ref() {
-                Stmt::Block(statements) => {
+                Stmt::Block(statements, _) => {
                     assert_eq!(statements.len(), 1);
                     match &statements[0] {
-                        Stmt::ForEach(inner_var, inner_iterable, _inner_body) => {
+                        Stmt::ForEach(inner_var, inner_iterable, _inner_body, _) => {
                             assert_eq!(inner_var, "inner");
                             match inner_iterable {
-                                Expr::Variable(name) => assert_eq!(name, "outer"),
+                                Expr::Variable(name, _) => assert_eq!(name, "outer"),
                                 _ => panic!("Expected variable expression"),
                             }
                         },
@@ -129,13 +128,13 @@ fn test_nested_foreach() {
 #[test]
 fn test_foreach_vs_traditional_for() {
     // Test that traditional for loop still works
-    let program = parse_tokens("for i = 0; i < 5; i = i + 1 { i = i + 1; }");
+    let program = parse_tokens("for (i = 0; i < 5; i = i + 1) { i = i + 1; }");
     
     assert_eq!(program.statements.len(), 1);
     
     // Should be traditional For, not ForEach
     match &program.statements[0] {
-        Stmt::For(_init, _condition, _update, _body) => {
+        Stmt::For(_init, _condition, _update, _body, _) => {
             // This is correct - traditional for loop
         },
         _ => panic!("Expected traditional For statement, not ForEach"),
@@ -144,14 +143,13 @@ fn test_foreach_vs_traditional_for() {
 
 #[test]
 fn test_foreach_error_missing_in() {
-    let mut lexer = Lexer::new("for item lista { item = item + 1; }");
+    let mut lexer = Lexer::new("for (item lista) { item = item + 1; }");
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -166,14 +164,13 @@ fn test_foreach_error_missing_in() {
 
 #[test]
 fn test_foreach_error_missing_braces() {
-    let mut lexer = Lexer::new("for item in lista item = item + 1;");
+    let mut lexer = Lexer::new("for (item in lista) item = item + 1;");
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
-        }
+        let tok = lexer.next_token().unwrap();
+        if let Token::Eof = tok.token { break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -181,26 +178,26 @@ fn test_foreach_error_missing_braces() {
     
     assert!(result.is_err());
     let error = result.unwrap_err();
-    assert_eq!(error.code(), 2064); // Expected '{' after foreach expression
+    assert_eq!(error.code(), 2070); // Expected '{' after foreach parentheses
 }
 
 #[test]
 fn test_foreach_with_array_access() {
-    let program = parse_tokens("for item in array[0] { item = item + 1; }");
+    let program = parse_tokens("for (item in array[0]) { item = item + 1; }");
     
     assert_eq!(program.statements.len(), 1);
     
     match &program.statements[0] {
-        Stmt::ForEach(var, iterable, _body) => {
+        Stmt::ForEach(var, iterable, _body, _) => {
             assert_eq!(var, "item");
             match iterable {
-                Expr::Index(array, index) => {
+                Expr::Index(array, index, _) => {
                     match array.as_ref() {
-                        Expr::Variable(name) => assert_eq!(name, "array"),
+                        Expr::Variable(name, _) => assert_eq!(name, "array"),
                         _ => panic!("Expected variable expression"),
                     }
                     match index.as_ref() {
-                        Expr::Literal(Literal::Number(n)) => assert_eq!(*n, 0.0),
+                        Expr::Literal(Literal::Number(n), _) => assert_eq!(*n, 0.0),
                         _ => panic!("Expected number literal"),
                     }
                 },
@@ -210,3 +207,5 @@ fn test_foreach_with_array_access() {
         _ => panic!("Expected ForEach statement"),
     }
 }
+
+

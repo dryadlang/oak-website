@@ -91,7 +91,7 @@ fn native_memory_usage(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeErr
         return Err(RuntimeError::ArgumentError("memory_usage não aceita argumentos".to_string()));
     }
     
-    use sysinfo::{System, Process};
+    use sysinfo::System;
     let mut system = System::new_all();
     system.refresh_all();
     

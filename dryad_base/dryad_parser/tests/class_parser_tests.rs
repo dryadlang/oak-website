@@ -9,7 +9,7 @@ fn parse_dryad_code(input: &str) -> Result<Program, String> {
     
     loop {
         match lexer.next_token() {
-            Ok(Token::Eof) => break,
+            Ok(tok) if tok.token == Token::Eof => break,
             Ok(token) => tokens.push(token),
             Err(e) => return Err(format!("Lexer error: {:?}", e)),
         }
@@ -39,7 +39,7 @@ fn test_class_declaration_parsing() {
     if let Ok(program) = result {
         assert_eq!(program.statements.len(), 1);
         
-        if let Stmt::ClassDeclaration(name, parent, members) = &program.statements[0] {
+        if let Stmt::ClassDeclaration(name, parent, members, _) = &program.statements[0] {
             assert_eq!(name, "Pessoa");
             assert!(parent.is_none());
             assert_eq!(members.len(), 1);
@@ -75,7 +75,7 @@ fn test_class_with_inheritance() {
     assert!(result.is_ok(), "Failed to parse class with inheritance: {:?}", result.err());
     
     if let Ok(program) = result {
-        if let Stmt::ClassDeclaration(name, parent, _) = &program.statements[0] {
+        if let Stmt::ClassDeclaration(name, parent, _, _) = &program.statements[0] {
             assert_eq!(name, "Estudante");
             assert_eq!(parent.as_ref().unwrap(), "Pessoa");
         } else {
@@ -106,7 +106,7 @@ fn test_class_with_visibility_modifiers() {
     assert!(result.is_ok(), "Failed to parse class with visibility modifiers: {:?}", result.err());
     
     if let Ok(program) = result {
-        if let Stmt::ClassDeclaration(_, _, members) = &program.statements[0] {
+        if let Stmt::ClassDeclaration(_, _, members, _) = &program.statements[0] {
             assert_eq!(members.len(), 3);
             
             // Check visibility modifiers
@@ -141,7 +141,7 @@ fn test_class_with_static_methods() {
     assert!(result.is_ok(), "Failed to parse class with static methods: {:?}", result.err());
     
     if let Ok(program) = result {
-        if let Stmt::ClassDeclaration(_, _, members) = &program.statements[0] {
+        if let Stmt::ClassDeclaration(_, _, members, _) = &program.statements[0] {
             assert_eq!(members.len(), 2);
             
             for member in members {
@@ -171,7 +171,7 @@ fn test_class_with_properties() {
     assert!(result.is_ok(), "Failed to parse class with properties: {:?}", result.err());
     
     if let Ok(program) = result {
-        if let Stmt::ClassDeclaration(_, _, members) = &program.statements[0] {
+        if let Stmt::ClassDeclaration(_, _, members, _) = &program.statements[0] {
             assert_eq!(members.len(), 3);
             
             // Check first property

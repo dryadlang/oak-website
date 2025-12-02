@@ -1,19 +1,21 @@
 #[cfg(test)]
 mod exception_parser_tests {
-    use dryad_lexer::{lexer::Lexer, token::Token};
+    use dryad_lexer::{lexer::Lexer, token::{Token, TokenWithLocation}};
     use dryad_parser::{Parser, ast::{Stmt, Expr, Literal}};
 
-    fn parse_tokens(input: &str) -> Vec<Token> {
+    fn parse_tokens(input: &str) -> Vec<TokenWithLocation> {
         let mut lexer = Lexer::new(input);
         let mut tokens = Vec::new();
         
         loop {
             match lexer.next_token() {
-                Ok(Token::Eof) => {
-                    tokens.push(Token::Eof);
-                    break;
+                Ok(token_with_location) => {
+                    let is_eof = matches!(token_with_location.token, Token::Eof);
+                    tokens.push(token_with_location);
+                    if is_eof {
+                        break;
+                    }
                 }
-                Ok(token) => tokens.push(token),
                 Err(_) => break,
             }
         }
@@ -31,15 +33,15 @@ mod exception_parser_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Try(try_block, catch_clause, finally_clause) => {
+            Stmt::Try(try_block, catch_clause, finally_clause, _location) => {
                 // Verifica try block
-                assert!(matches!(try_block.as_ref(), Stmt::Block(_)));
+                assert!(matches!(try_block.as_ref(), Stmt::Block(..)));
                 
                 // Verifica catch clause
                 assert!(catch_clause.is_some());
                 let (catch_var, catch_block) = catch_clause.as_ref().unwrap();
                 assert_eq!(catch_var, "e");
-                assert!(matches!(catch_block.as_ref(), Stmt::Block(_)));
+                assert!(matches!(catch_block.as_ref(), Stmt::Block(..)));
                 
                 // Verifica que não há finally
                 assert!(finally_clause.is_none());
@@ -58,19 +60,19 @@ mod exception_parser_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Try(try_block, catch_clause, finally_clause) => {
+            Stmt::Try(try_block, catch_clause, finally_clause, _location) => {
                 // Verifica try block
-                assert!(matches!(try_block.as_ref(), Stmt::Block(_)));
+                assert!(matches!(try_block.as_ref(), Stmt::Block(..)));
                 
                 // Verifica catch clause
                 assert!(catch_clause.is_some());
                 let (catch_var, catch_block) = catch_clause.as_ref().unwrap();
                 assert_eq!(catch_var, "err");
-                assert!(matches!(catch_block.as_ref(), Stmt::Block(_)));
+                assert!(matches!(catch_block.as_ref(), Stmt::Block(..)));
                 
                 // Verifica finally clause
                 assert!(finally_clause.is_some());
-                assert!(matches!(finally_clause.as_ref().unwrap().as_ref(), Stmt::Block(_)));
+                assert!(matches!(finally_clause.as_ref().unwrap().as_ref(), Stmt::Block(..)));
             }
             _ => panic!("Esperado Statement::Try"),
         }
@@ -86,16 +88,16 @@ mod exception_parser_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Try(try_block, catch_clause, finally_clause) => {
+            Stmt::Try(try_block, catch_clause, finally_clause, _location) => {
                 // Verifica try block
-                assert!(matches!(try_block.as_ref(), Stmt::Block(_)));
+                assert!(matches!(try_block.as_ref(), Stmt::Block(..)));
                 
                 // Verifica que não há catch
                 assert!(catch_clause.is_none());
                 
                 // Verifica finally clause
                 assert!(finally_clause.is_some());
-                assert!(matches!(finally_clause.as_ref().unwrap().as_ref(), Stmt::Block(_)));
+                assert!(matches!(finally_clause.as_ref().unwrap().as_ref(), Stmt::Block(..)));
             }
             _ => panic!("Esperado Statement::Try"),
         }
@@ -111,9 +113,9 @@ mod exception_parser_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Throw(expr) => {
+            Stmt::Throw(expr, _location) => {
                 match expr {
-                    Expr::Literal(Literal::String(s)) => {
+                    Expr::Literal(Literal::String(s), _) => {
                         assert_eq!(s, "error message");
                     }
                     _ => panic!("Esperado literal string na expressão throw"),
@@ -133,9 +135,9 @@ mod exception_parser_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Throw(expr) => {
+            Stmt::Throw(expr, _location) => {
                 match expr {
-                    Expr::Variable(name) => {
+                    Expr::Variable(name, _) => {
                         assert_eq!(name, "errorVar");
                     }
                     _ => panic!("Esperado variável na expressão throw"),

@@ -173,7 +173,7 @@ fn native_http_download(args: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeEr
     let client = build_client(&config)?;
 
     match client.get(url).send() {
-        Ok(mut resp) => {
+        Ok(resp) => {
             let mut file = File::create(path).map_err(|e| RuntimeError::IoError(format!("Erro ao criar arquivo: {}", e)))?;
             let bytes = resp.bytes().map_err(|e| RuntimeError::IoError(format!("Erro ao baixar conteúdo: {}", e)))?;
             file.write_all(&bytes).map_err(|e| RuntimeError::IoError(format!("Erro ao salvar arquivo: {}", e)))?;

@@ -1,5 +1,5 @@
 // crates/dryad_lexer/tests/function_keywords_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 #[test]
 fn test_function_keyword_recognition() {
@@ -122,8 +122,8 @@ fn collect_tokens(lexer: &mut Lexer) -> Vec<Token> {
     let mut tokens = Vec::new();
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok.token),
         }
     }
     tokens

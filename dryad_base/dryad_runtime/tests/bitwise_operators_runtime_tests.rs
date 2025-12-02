@@ -8,7 +8,7 @@ fn evaluate_expression(source: &str) -> Result<f64, Box<dyn std::error::Error>> 
     
     loop {
         let token = lexer.next_token()?;
-        if matches!(token, dryad_lexer::Token::Eof) {
+        if matches!(token.token, dryad_lexer::Token::Eof) {
             tokens.push(token);
             break;
         }

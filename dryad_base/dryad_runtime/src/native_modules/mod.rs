@@ -45,6 +45,10 @@ impl NativeModuleManager {
         
         // Registra todas as categorias disponíveis
         manager.register_all_categories();
+        
+        // Ativa console_io por padrão (print, println, input, etc.)
+        let _ = manager.activate_category("console_io");
+        
         manager
     }
     

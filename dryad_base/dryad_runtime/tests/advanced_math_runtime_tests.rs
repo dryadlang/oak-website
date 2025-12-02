@@ -13,7 +13,7 @@ mod advanced_math_runtime_tests {
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, dryad_lexer::Token::Eof) {
+            if matches!(token.token, dryad_lexer::Token::Eof) {
                 break;
             }
             tokens.push(token);

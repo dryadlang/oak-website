@@ -9,7 +9,7 @@ fn execute_dryad_code(input: &str) -> Result<Value, dryad_errors::DryadError> {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
+            token if token.token == Token::Eof => break,
             token => tokens.push(token),
         }
     }

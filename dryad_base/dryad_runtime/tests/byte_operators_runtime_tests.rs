@@ -1,5 +1,5 @@
 // crates/dryad_runtime/tests/byte_operators_runtime_tests.rs
-use dryad_lexer::Lexer;
+use dryad_lexer::{Lexer, token::Token};
 use dryad_parser::Parser;
 use dryad_runtime::Interpreter;
 
@@ -9,7 +9,7 @@ fn evaluate_expression(code: &str) -> f64 {
     
     loop {
         let token = lexer.next_token().unwrap();
-        if matches!(token, dryad_lexer::Token::Eof) {
+        if matches!(token.token, Token::Eof) {
             break;
         }
         tokens.push(token);

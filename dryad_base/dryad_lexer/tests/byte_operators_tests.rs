@@ -1,5 +1,5 @@
 // crates/dryad_lexer/tests/byte_operators_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 #[cfg(test)]
 mod byte_operators_tests {
@@ -11,7 +11,7 @@ mod byte_operators_tests {
         let token = lexer.next_token().unwrap();
         
         // 0b1010 = 10 em decimal
-        assert_eq!(token, Token::Number(10.0));
+        assert_eq!(token.token, Token::Number(10.0));
     }
 
     #[test]
@@ -20,7 +20,7 @@ mod byte_operators_tests {
         let token = lexer.next_token().unwrap();
         
         // 0o12 = 10 em decimal
-        assert_eq!(token, Token::Number(10.0));
+        assert_eq!(token.token, Token::Number(10.0));
     }
 
     #[test]
@@ -29,7 +29,7 @@ mod byte_operators_tests {
         let token = lexer.next_token().unwrap();
         
         // 0xA = 10 em decimal
-        assert_eq!(token, Token::Number(10.0));
+        assert_eq!(token.token, Token::Number(10.0));
     }
 
     #[test]
@@ -52,7 +52,7 @@ mod byte_operators_tests {
         for (input, expected) in test_cases {
             let mut lexer = Lexer::new(input);
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, Token::Number(expected), "Failed for input: {}", input);
+            assert_eq!(token.token, Token::Number(expected), "Failed for input: {}", input);
         }
     }
 
@@ -75,7 +75,7 @@ mod byte_operators_tests {
         for (input, expected) in test_cases {
             let mut lexer = Lexer::new(input);
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, Token::Number(expected), "Failed for input: {}", input);
+            assert_eq!(token.token, Token::Number(expected), "Failed for input: {}", input);
         }
     }
 
@@ -100,7 +100,7 @@ mod byte_operators_tests {
         for (input, expected) in test_cases {
             let mut lexer = Lexer::new(input);
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, Token::Number(expected), "Failed for input: {}", input);
+            assert_eq!(token.token, Token::Number(expected), "Failed for input: {}", input);
         }
     }
 
@@ -129,7 +129,7 @@ mod byte_operators_tests {
         for (input, expected) in test_cases {
             let mut lexer = Lexer::new(input);
             let token = lexer.next_token().unwrap();
-            assert_eq!(token, Token::Number(expected), "Failed for input: {}", input);
+            assert_eq!(token.token, Token::Number(expected), "Failed for input: {}", input);
         }
     }
 
@@ -141,7 +141,7 @@ mod byte_operators_tests {
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
             tokens.push(token);
@@ -149,7 +149,7 @@ mod byte_operators_tests {
         
         // Verifica se encontramos pelo menos os 3 números (10, 10, 10)
         let numbers: Vec<f64> = tokens.iter()
-            .filter_map(|t| if let Token::Number(n) = t { Some(*n) } else { None })
+            .filter_map(|t| if let Token::Number(n) = &t.token { Some(*n) } else { None })
             .collect();
         
         assert!(numbers.contains(&10.0));
@@ -170,10 +170,10 @@ let byte3 = 0xA;    // 10 em hexadecimal
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
-            if let Token::Number(n) = token {
+            if let Token::Number(n) = token.token {
                 // Só adiciona se for 10.0 (nossos números de byte)
                 if n == 10.0 {
                     byte_numbers.push(n);
@@ -245,17 +245,17 @@ let byte3 = 0xA;    // 10 em hexadecimal
         
         loop {
             let token = lexer.next_token().unwrap();
-            if matches!(token, Token::Eof) {
+            if matches!(token.token, Token::Eof) {
                 break;
             }
             tokens.push(token);
         }
         
         // Verifica se os tokens estão corretos
-        assert!(matches!(tokens[0], Token::Number(10.0))); // 0b1010
-        assert!(matches!(tokens[1], Token::Operator(ref op) if op == "+")); 
-        assert!(matches!(tokens[2], Token::Number(10.0))); // 0o12
-        assert!(matches!(tokens[3], Token::Operator(ref op) if op == "-"));
-        assert!(matches!(tokens[4], Token::Number(10.0))); // 0xA
+        assert!(matches!(tokens[0].token, Token::Number(10.0))); // 0b1010
+        assert!(matches!(tokens[1].token, Token::Operator(ref op) if op == "+")); 
+        assert!(matches!(tokens[2].token, Token::Number(10.0))); // 0o12
+        assert!(matches!(tokens[3].token, Token::Operator(ref op) if op == "-"));
+        assert!(matches!(tokens[4].token, Token::Number(10.0))); // 0xA
     }
 }

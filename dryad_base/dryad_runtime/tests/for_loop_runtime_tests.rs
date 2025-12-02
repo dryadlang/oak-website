@@ -1,15 +1,16 @@
 use dryad_runtime::Interpreter;
-use dryad_parser::{Parser, ast::Stmt};
-use dryad_lexer::Lexer;
+use dryad_parser::Parser;
+use dryad_lexer::{Lexer, token::Token};
 
 fn execute_code(input: &str) -> dryad_runtime::Value {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            dryad_lexer::Token::Eof => break,
-            token => tokens.push(token),
+        let token = lexer.next_token().unwrap();
+        match token.token {
+            Token::Eof => break,
+            _ => tokens.push(token),
         }
     }
     
@@ -31,7 +32,7 @@ fn test_simple_for_loop_execution() {
     let input = r#"
     let count = 0;
     let i = 0;
-    for i = 1; i <= 3; i = i + 1 {
+    for (i = 1; i <= 3; i = i + 1) {
         count = count + i;
     }
     count
@@ -50,7 +51,7 @@ fn test_for_loop_with_empty_init() {
     let input = r#"
     let i = 0;
     let sum = 0;
-    for ; i < 3; i = i + 1 {
+    for (; i < 3; i = i + 1) {
         sum = sum + 1;
     }
     sum
@@ -70,7 +71,7 @@ fn test_for_loop_with_variable_condition() {
     let running = true;
     let counter = 0;
     let i = 0;
-    for i = 0; running; i = i + 1 {
+    for (i = 0; running; i = i + 1) {
         counter = counter + 1;
         if i >= 2 {
             running = false;
@@ -92,7 +93,7 @@ fn test_for_loop_with_break() {
     let input = r#"
     let total = 0;
     let i = 0;
-    for i = 0; i < 10; i = i + 1 {
+    for (i = 0; i < 10; i = i + 1) {
         if i == 3 {
             break;
         }
@@ -114,7 +115,7 @@ fn test_for_loop_with_continue() {
     let input = r#"
     let total = 0;
     let i = 0;
-    for i = 0; i < 5; i = i + 1 {
+    for (i = 0; i < 5; i = i + 1) {
         if i == 2 {
             continue;
         }
@@ -137,8 +138,8 @@ fn test_nested_for_loops() {
     let result = 0;
     let i = 0;
     let j = 0;
-    for i = 1; i <= 2; i = i + 1 {
-        for j = 1; j <= 2; j = j + 1 {
+    for (i = 1; i <= 2; i = i + 1) {
+        for (j = 1; j <= 2; j = j + 1) {
             result = result + (i * j);
         }
     }
@@ -161,7 +162,7 @@ fn test_for_loop_empty_body() {
     let input = r#"
     let count = 0;
     let i = 0;
-    for i = 0; i < 3; i = i + 1 {
+    for (i = 0; i < 3; i = i + 1) {
         // Corpo vazio - lógica simples
     }
     i
@@ -179,7 +180,7 @@ fn test_for_loop_empty_body() {
 fn test_for_loop_all_empty_components() {
     let input = r#"
     let x = 0;
-    for ; ; {
+    for (; ;) {
         x = x + 1;
         if x >= 3 {
             break;
@@ -201,7 +202,7 @@ fn test_for_loop_variable_scope() {
     let input = r#"
     let outer = 1;
     let i = 0;
-    for i = 0; i < 2; i = i + 1 {
+    for (i = 0; i < 2; i = i + 1) {
         let inner = 10;
         outer = outer + inner;
     }
@@ -225,7 +226,7 @@ fn test_for_loop_complex_condition() {
     let total = 0;
     let active = true;
     let count = 0;
-    for count = 1; count <= 5 && active; count = count + 1 {
+    for (count = 1; count <= 5 && active; count = count + 1) {
         total = total + count;
         if count == 3 {
             active = false;
@@ -243,3 +244,4 @@ fn test_for_loop_complex_condition() {
         panic!("Resultado deveria ser um número");
     }
 }
+

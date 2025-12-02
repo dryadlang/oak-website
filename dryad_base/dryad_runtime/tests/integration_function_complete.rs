@@ -1,16 +1,17 @@
 // crates/tests/integration_function_complete.rs
 use dryad_runtime::interpreter::{Interpreter, Value};
 use dryad_parser::Parser;
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn execute_dryad_code(input: &str) -> Result<Value, dryad_errors::DryadError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
+        let token = lexer.next_token().unwrap();
+        match token.token {
             Token::Eof => break,
-            token => tokens.push(token),
+            _ => tokens.push(token),
         }
     }
     
@@ -53,7 +54,7 @@ fn test_integration_complete_function_system() {
 fn test_integration_recursive_fibonacci() {
     let code = r#"
         function fibonacci(n) {
-            if n <= 1 {
+            if (n <= 1) {
                 return n;
             }
             return fibonacci(n - 1) + fibonacci(n - 2);
@@ -70,13 +71,13 @@ fn test_integration_recursive_fibonacci() {
 fn test_integration_function_with_control_flow() {
     let code = r#"
         function categoria(idade) {
-            if idade < 13 {
+            if (idade < 13) {
                 return "criança";
             }
-            if idade < 18 {
+            if (idade < 18) {
                 return "adolescente";
             }
-            if idade < 60 {
+            if (idade < 60) {
                 return "adulto";
             }
             return "idoso";
@@ -119,17 +120,17 @@ fn test_integration_functions_with_scoping() {
 fn test_integration_function_as_calculator() {
     let code = r#"
         function potencia(base, exp) {
-            if exp == 0 {
+            if (exp == 0) {
                 return 1;
             }
-            if exp == 1 {
+            if (exp == 1) {
                 return base;
             }
             return base * potencia(base, exp - 1);
         }
         
         function fatorial(n) {
-            if n <= 1 {
+            if (n <= 1) {
                 return 1;
             }
             return n * fatorial(n - 1);
@@ -167,7 +168,7 @@ fn test_integration_function_early_returns() {
     let code = r#"
         function buscarPrimeiroPar(lista) {
             let i = 0;
-            while i < 5 {
+            while (i < 5) {
                 if lista[i] % 2 == 0 {
                     return lista[i];
                 }
@@ -178,9 +179,9 @@ fn test_integration_function_early_returns() {
         
         // Simular busca sem arrays reais
         function simularBusca() {
-            if 1 % 2 == 0 { return 1; }
-            if 3 % 2 == 0 { return 3; }
-            if 4 % 2 == 0 { return 4; }
+            if (1 % 2 == 0) { return 1; }
+            if (3 % 2 == 0) { return 3; }
+            if (4 % 2 == 0) { return 4; }
             return -1;
         }
         

@@ -1,4 +1,4 @@
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 fn tokenize_all(input: &str) -> Vec<Token> {
     let mut lexer = Lexer::new(input);
@@ -6,8 +6,8 @@ fn tokenize_all(input: &str) -> Vec<Token> {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok.token),
         }
     }
     
@@ -169,3 +169,6 @@ fn test_if_else_in_strings() {
     // Mas o "if" fora da string deve ser keyword
     assert!(tokens.iter().any(|t| matches!(t, Token::Keyword(k) if k == "if")));
 }
+
+
+

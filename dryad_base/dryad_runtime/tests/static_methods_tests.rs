@@ -1,16 +1,17 @@
 // crates/dryad_runtime/tests/static_methods_tests.rs
 use dryad_runtime::interpreter::{Interpreter, Value};
 use dryad_parser::Parser;
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn execute_dryad_code(input: &str) -> Result<Value, dryad_errors::DryadError> {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
+        let token = lexer.next_token().unwrap();
+        match token.token {
             Token::Eof => break,
-            token => tokens.push(token),
+            _ => tokens.push(token),
         }
     }
     

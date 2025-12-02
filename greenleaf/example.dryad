@@ -1,0 +1,135 @@
+// ===================================================
+// EXEMPLO: Uso Básico da Biblioteca Greenleaf
+// ===================================================
+
+print("🌿 === Demonstração Greenleaf v0.1.0 === 🌿");
+print("");
+
+// 1. ARRAYS MULTIDIMENSIONAIS
+print("1️⃣ === Arrays Multidimensionais ===");
+
+// Criar arrays
+let zeros_arr = zeros([2, 3]);
+let ones_arr = ones([2, 2]);
+let seq_arr = arange(1, 6, 1);
+
+print("Array de zeros 2x3:");
+print(zeros_arr.to_string());
+print("");
+
+print("Array sequencial 1-5:");
+print(seq_arr.to_string());
+print("");
+
+// Operações básicas
+let a = arange(1, 5, 1);  // [1, 2, 3, 4]
+let b = arange(5, 9, 1);  // [5, 6, 7, 8]
+
+print("Array A: " + a.to_string());
+print("Array B: " + b.to_string());
+
+let sum_arr = add_arrays(a, b);
+print("A + B: " + sum_arr.to_string());
+print("Soma total: " + sum_arr.sum());
+print("Média: " + sum_arr.mean());
+print("");
+
+// 2. ESTATÍSTICAS
+print("2️⃣ === Estatísticas ===");
+
+let dados = [12, 15, 18, 22, 25, 28, 30, 35, 40, 45];
+let stats = new Statistics(dados);
+
+print("Dados: " + dados.join(", "));
+print("Média: " + stats.mean());
+print("Mediana: " + stats.median());
+print("Desvio padrão: " + stats.std_dev());
+print("Mínimo: " + stats.min());
+print("Máximo: " + stats.max());
+print("IQR: " + stats.iqr());
+print("");
+
+// Correlação
+let x_vals = [1, 2, 3, 4, 5];
+let y_vals = [2, 4, 6, 8, 10];
+let corr = correlation(x_vals, y_vals);
+print("Correlação entre [1,2,3,4,5] e [2,4,6,8,10]: " + corr);
+print("");
+
+// 3. ÁLGEBRA SIMBÓLICA
+print("3️⃣ === Álgebra Simbólica ===");
+
+// Criar expressão: f(x) = 2x^2 + 3x + 1
+let x = symbol("x");
+let expr = add(add(multiply(number(2), power(x, number(2))), 
+                   multiply(number(3), x)), 
+              number(1));
+
+print("Expressão: f(x) = " + expr.to_string());
+
+// Avaliar em x = 3
+let vars = {"x": 3};
+print("f(3) = " + expr.evaluate(vars));
+
+// Derivada
+let deriv = expr.derivative("x");
+print("f'(x) = " + deriv.to_string());
+print("f'(3) = " + deriv.evaluate(vars));
+
+// Integração simples
+let integral = power(x, number(2)).integrate("x");
+print("∫x² dx = " + integral.to_string());
+print("");
+
+// 4. FUNÇÕES CIENTÍFICAS
+print("4️⃣ === Funções Científicas ===");
+
+print("π ≈ " + PI);
+print("e ≈ " + E);
+print("sin(π/2) = " + sin(PI/2));
+print("cos(0) = " + cos(0));
+print("exp(1) ≈ " + exp(1));
+print("ln(e) = " + ln(E));
+print("√16 = " + sqrt(16));
+print("2^3 = " + pow(2, 3));
+print("5! = " + factorial(5));
+
+// Integração numérica de sin(x) de 0 a π
+let integral_num = integrate_numerical(sin, 0, PI, 100);
+print("∫sin(x) dx de 0 a π ≈ " + integral_num);
+print("");
+
+// 5. DATAFRAMES
+print("5️⃣ === DataFrames ===");
+
+// Criar DataFrame
+let df = from_dict({
+    "produto": ["Arroz", "Feijão", "Macarrão", "Óleo"],
+    "preco": [5.50, 4.20, 3.80, 8.90],
+    "estoque": [100, 80, 120, 60]
+});
+
+print("DataFrame de produtos:");
+print(df.to_string());
+print("");
+
+// Estatísticas
+print("Estatísticas de preço:");
+let desc_preco = df.describe("preco");
+for (let key in desc_preco) {
+    print(key + ": " + desc_preco[key]);
+}
+print("");
+
+// Filtragem
+let caros = df.filter(function(row) { return row[1] > 5; });
+print("Produtos com preço > 5:");
+print(caros.to_string());
+print("");
+
+// FINAL
+print("🎉 === Greenleaf Demonstração Concluída! ===");
+print("");
+print("Esta é uma biblioteca inicial com funcionalidades básicas.");
+print("Implementada 100% em Dryad puro!");
+print("Use 'oak install greenleaf' para instalar no seu projeto.");

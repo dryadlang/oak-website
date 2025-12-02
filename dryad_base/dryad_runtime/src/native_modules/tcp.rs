@@ -98,7 +98,7 @@ fn start_tcp_server(server_id: String, host: String, port: u16, max_clients: usi
 
 /// Função para lidar com cada cliente TCP conectado
 fn handle_tcp_client(mut stream: TcpStream, addr: SocketAddr, server_id: String, client_num: usize) {
-    let mut buffer = [0; 1024];
+    let buffer = [0; 1024];
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     
     loop {

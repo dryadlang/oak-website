@@ -7,10 +7,11 @@ fn execute_code(input: &str) -> dryad_runtime::Value {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+        let token = lexer.next_token().unwrap();
+        if token.token == Token::Eof {
+            break;
         }
+        tokens.push(token);
     }
     
     let mut parser = Parser::new(tokens);

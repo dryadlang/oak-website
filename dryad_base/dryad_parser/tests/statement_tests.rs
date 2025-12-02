@@ -1,6 +1,6 @@
 // crates/dryad_parser/tests/statement_tests.rs
 use dryad_parser::{Parser, Stmt, Program};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 use dryad_errors::DryadError;
 
 #[cfg(test)]
@@ -12,12 +12,9 @@ mod statement_tests {
         let mut tokens = Vec::new();
         
         loop {
-            let token = lexer.next_token()?;
-            if matches!(token, Token::Eof) {
-                tokens.push(token);
-                break;
-            }
-            tokens.push(token);
+            let t = lexer.next_token()?;
+            if let Token::Eof = t.token { tokens.push(t); break; }
+            tokens.push(t);
         }
         
         let mut parser = Parser::new(tokens);
@@ -31,7 +28,7 @@ mod statement_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::VarDeclaration(name, Some(_)) => {
+            Stmt::VarDeclaration(name, Some(_), _) => {
                 assert_eq!(name, "x");
             }
             _ => panic!("Esperado declaração de variável"),
@@ -44,7 +41,7 @@ mod statement_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::VarDeclaration(name, None) => {
+            Stmt::VarDeclaration(name, None, _) => {
                 assert_eq!(name, "y");
             }
             _ => panic!("Esperado declaração de variável sem valor"),
@@ -57,7 +54,7 @@ mod statement_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::VarDeclaration(name, Some(_)) => {
+            Stmt::VarDeclaration(name, Some(_), _) => {
                 assert_eq!(name, "result");
             }
             _ => panic!("Esperado declaração de variável com expressão"),
@@ -71,19 +68,19 @@ mod statement_tests {
         
         // Primeira declaração
         match &program.statements[0] {
-            Stmt::VarDeclaration(name, Some(_)) => assert_eq!(name, "x"),
+            Stmt::VarDeclaration(name, Some(_), _) => assert_eq!(name, "x"),
             _ => panic!("Primeira deve ser declaração de x"),
         }
         
         // Segunda declaração
         match &program.statements[1] {
-            Stmt::VarDeclaration(name, Some(_)) => assert_eq!(name, "y"),
+            Stmt::VarDeclaration(name, Some(_), _) => assert_eq!(name, "y"),
             _ => panic!("Segunda deve ser declaração de y"),
         }
         
         // Terceira expressão
         match &program.statements[2] {
-            Stmt::Expression(_) => {},
+            Stmt::Expression(_, _) => {},
             _ => panic!("Terceira deve ser expressão"),
         }
     }
@@ -91,7 +88,7 @@ mod statement_tests {
     #[test]
     fn test_var_declaration_different_types() {
         let sources = [
-            "let name = \"João\";",
+            "let name = \"Alice\";",
             "let active = true;",
             "let value = null;",
             "let pi = 3.14;",
@@ -102,20 +99,19 @@ mod statement_tests {
             assert_eq!(program.statements.len(), 1);
             
             match &program.statements[0] {
-                Stmt::VarDeclaration(_, Some(_)) => {},
+                Stmt::VarDeclaration(_, Some(_), _) => {},
                 _ => panic!("Esperado declaração de variável para: {}", source),
             }
         }
     }
 
-    // Testes de Expressões como Statements
     #[test]
     fn test_expression_statement() {
         let program = parse_program("42;").unwrap();
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Expression(_) => {},
+            Stmt::Expression(_, _) => {},
             _ => panic!("Esperado statement de expressão"),
         }
     }
@@ -126,7 +122,7 @@ mod statement_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::Expression(_) => {},
+            Stmt::Expression(_, _) => {},
             _ => panic!("Esperado statement de expressão"),
         }
     }
@@ -182,7 +178,7 @@ mod statement_tests {
         assert_eq!(program.statements.len(), 1);
         
         match &program.statements[0] {
-            Stmt::VarDeclaration(name, Some(_)) => {
+            Stmt::VarDeclaration(name, Some(_), _) => {
                 assert_eq!(name, "complex");
             }
             _ => panic!("Esperado declaração de variável complexa"),

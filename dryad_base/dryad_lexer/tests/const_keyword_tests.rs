@@ -1,11 +1,11 @@
 // crates/dryad_lexer/tests/const_keyword_tests.rs
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 #[test]
 fn test_const_keyword_recognition() {
     let mut lexer = Lexer::new("const");
     let token = lexer.next_token().unwrap();
-    assert_eq!(token, Token::Keyword("const".to_string()));
+    assert_eq!(token.token, Token::Keyword("const".to_string()));
 }
 
 #[test]
@@ -14,23 +14,23 @@ fn test_const_variable_declaration_lexing() {
     
     // const
     let token1 = lexer.next_token().unwrap();
-    assert_eq!(token1, Token::Keyword("const".to_string()));
+    assert_eq!(token1.token, Token::Keyword("const".to_string()));
     
     // PI
     let token2 = lexer.next_token().unwrap();
-    assert_eq!(token2, Token::Identifier("PI".to_string()));
+    assert_eq!(token2.token, Token::Identifier("PI".to_string()));
     
     // =
     let token3 = lexer.next_token().unwrap();
-    assert_eq!(token3, Token::Symbol('='));
+    assert_eq!(token3.token, Token::Symbol('='));
     
     // 3.14159
     let token4 = lexer.next_token().unwrap();
-    assert_eq!(token4, Token::Number(3.14159));
+    assert_eq!(token4.token, Token::Number(3.14159));
     
     // ;
     let token5 = lexer.next_token().unwrap();
-    assert_eq!(token5, Token::Symbol(';'));
+    assert_eq!(token5.token, Token::Symbol(';'));
 }
 
 #[test]
@@ -42,8 +42,8 @@ fn test_const_vs_let_distinction() {
     let token1 = lexer1.next_token().unwrap();
     let token2 = lexer2.next_token().unwrap();
     
-    assert_eq!(token1, Token::Keyword("const".to_string()));
-    assert_eq!(token2, Token::Keyword("let".to_string()));
+    assert_eq!(token1.token, Token::Keyword("const".to_string()));
+    assert_eq!(token2.token, Token::Keyword("let".to_string()));
     assert_ne!(token1, token2);
 }
 
@@ -53,7 +53,7 @@ fn test_const_not_identifier() {
     let token = lexer.next_token().unwrap();
     
     // Deve ser uma palavra-chave, não um identificador
-    match token {
+    match token.token {
         Token::Keyword(k) => assert_eq!(k, "const"),
         Token::Identifier(_) => panic!("const deve ser reconhecido como palavra-chave, não identificador"),
         _ => panic!("Token inesperado: {:?}", token),
@@ -69,7 +69,7 @@ fn test_const_case_sensitive() {
         let token = lexer.next_token().unwrap();
         
         // Todas as variações devem ser identificadores, não palavras-chave
-        match token {
+        match token.token {
             Token::Identifier(id) => assert_eq!(id, *case),
             _ => panic!("'{}' deve ser identificador, não palavra-chave", case),
         }
@@ -99,7 +99,7 @@ fn test_const_in_complex_expression() {
     
     for expected_token in expected_tokens {
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, expected_token);
+        assert_eq!(token.token, expected_token);
     }
 }
 
@@ -109,7 +109,7 @@ fn test_const_with_string_literal() {
     
     let tokens: Vec<Token> = std::iter::repeat_with(|| lexer.next_token())
         .take_while(|result| result.is_ok())
-        .map(|result| result.unwrap())
+        .map(|result| result.unwrap().token)
         .take_while(|token| !matches!(token, Token::Eof))
         .collect();
     

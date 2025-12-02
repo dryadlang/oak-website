@@ -1,4 +1,4 @@
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 fn tokenize_all(input: &str) -> Vec<Token> {
     let mut lexer = Lexer::new(input);
@@ -6,8 +6,8 @@ fn tokenize_all(input: &str) -> Vec<Token> {
     
     loop {
         match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => tokens.push(token),
+            tok if tok.token == Token::Eof => break,
+            tok => tokens.push(tok.token),
         }
     }
     
@@ -75,7 +75,7 @@ fn test_nested_while_statements() {
     
     // Deve haver duas keywords 'while'
     let while_count = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "while"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "while"))
         .count();
     assert_eq!(while_count, 2);
 }
@@ -114,7 +114,7 @@ fn test_differentiate_while_from_identifiers() {
     
     // Apenas um 'while' deve ser keyword, outros são identifiers
     let while_keywords = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "while"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "while"))
         .count();
     assert_eq!(while_keywords, 1);
     
@@ -136,7 +136,7 @@ fn test_while_in_strings() {
     
     // Apenas um 'while' deve ser keyword (fora da string)
     let while_keywords = tokens.iter()
-        .filter(|token| matches!(token, Token::Keyword(s) if s == "while"))
+        .filter(|token| matches!(*token, Token::Keyword(s) if s == "while"))
         .count();
     assert_eq!(while_keywords, 1);
     
@@ -191,3 +191,6 @@ fn test_exact_syntax_md_example() {
     assert!(tokens.contains(&Token::Number(1.0)));
     assert!(tokens.contains(&Token::Symbol('}')));
 }
+
+
+

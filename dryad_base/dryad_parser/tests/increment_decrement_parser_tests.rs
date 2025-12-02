@@ -1,18 +1,15 @@
 // crates/dryad_parser/tests/increment_decrement_parser_tests.rs
 use dryad_parser::{Parser, Expr, Stmt};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn parse_program(source: &str) -> Result<Vec<Stmt>, Box<dyn std::error::Error>> {
     let mut lexer = Lexer::new(source);
     let mut tokens = Vec::new();
     
     loop {
-        let token = lexer.next_token()?;
-        if matches!(token, Token::Eof) {
-            tokens.push(token);
-            break;
-        }
-        tokens.push(token);
+        let tok = lexer.next_token()?;
+        if let Token::Eof = tok.token { tokens.push(tok); break; }
+        tokens.push(tok);
     }
     
     let mut parser = Parser::new(tokens);
@@ -30,9 +27,9 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Expression(Expr::PostIncrement(var)) => {
+            Stmt::Expression(Expr::PostIncrement(var, _), _) => {
                 match var.as_ref() {
-                    Expr::Variable(name) => assert_eq!(name, "x"),
+                    Expr::Variable(name, _) => assert_eq!(name, "x"),
                     _ => panic!("Expected variable in post-increment"),
                 }
             },
@@ -46,9 +43,9 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Expression(Expr::PostDecrement(var)) => {
+            Stmt::Expression(Expr::PostDecrement(var, _), _) => {
                 match var.as_ref() {
-                    Expr::Variable(name) => assert_eq!(name, "y"),
+                    Expr::Variable(name, _) => assert_eq!(name, "y"),
                     _ => panic!("Expected variable in post-decrement"),
                 }
             },
@@ -62,9 +59,9 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Expression(Expr::PreIncrement(var)) => {
+            Stmt::Expression(Expr::PreIncrement(var, _), _) => {
                 match var.as_ref() {
-                    Expr::Variable(name) => assert_eq!(name, "z"),
+                    Expr::Variable(name, _) => assert_eq!(name, "z"),
                     _ => panic!("Expected variable in pre-increment"),
                 }
             },
@@ -78,9 +75,9 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Expression(Expr::PreDecrement(var)) => {
+            Stmt::Expression(Expr::PreDecrement(var, _), _) => {
                 match var.as_ref() {
-                    Expr::Variable(name) => assert_eq!(name, "w"),
+                    Expr::Variable(name, _) => assert_eq!(name, "w"),
                     _ => panic!("Expected variable in pre-decrement"),
                 }
             },
@@ -101,7 +98,7 @@ mod increment_decrement_parser_tests {
         
         // Primeira declaração
         match &result[0] {
-            Stmt::VarDeclaration(name, value) => {
+            Stmt::VarDeclaration(name, value, _) => {
                 assert_eq!(name, "contador");
                 assert!(value.is_some());
             },
@@ -110,13 +107,13 @@ mod increment_decrement_parser_tests {
         
         // Segunda - incremento
         match &result[1] {
-            Stmt::Expression(Expr::PostIncrement(_)) => {},
+            Stmt::Expression(Expr::PostIncrement(_, _), _) => {},
             _ => panic!("Expected post-increment statement"),
         }
         
         // Terceira - decremento
         match &result[2] {
-            Stmt::Expression(Expr::PostDecrement(_)) => {},
+            Stmt::Expression(Expr::PostDecrement(_, _), _) => {},
             _ => panic!("Expected post-decrement statement"),
         }
     }
@@ -127,18 +124,18 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Assignment(variable, value) => {
+            Stmt::Assignment(variable, value, _) => {
                 assert_eq!(variable, "result");
                 // A expressão deve ser uma adição entre post-increment e pre-decrement
                 match value {
-                    Expr::Binary(left, operator, right) => {
+                    Expr::Binary(left, operator, right, _) => {
                         assert_eq!(operator, "+");
                         match left.as_ref() {
-                            Expr::PostIncrement(_) => {},
+                            Expr::PostIncrement(_, _) => {},
                             _ => panic!("Expected post-increment on left side"),
                         }
                         match right.as_ref() {
-                            Expr::PreDecrement(_) => {},
+                            Expr::PreDecrement(_, _) => {},
                             _ => panic!("Expected pre-decrement on right side"),
                         }
                     },
@@ -162,8 +159,8 @@ mod increment_decrement_parser_tests {
         
         // a++
         match &result[0] {
-            Stmt::Expression(Expr::PostIncrement(var)) => {
-                if let Expr::Variable(name) = var.as_ref() {
+            Stmt::Expression(Expr::PostIncrement(var, _), _) => {
+                if let Expr::Variable(name, _) = var.as_ref() {
                     assert_eq!(name, "a");
                 }
             },
@@ -172,8 +169,8 @@ mod increment_decrement_parser_tests {
         
         // ++b
         match &result[1] {
-            Stmt::Expression(Expr::PreIncrement(var)) => {
-                if let Expr::Variable(name) = var.as_ref() {
+            Stmt::Expression(Expr::PreIncrement(var, _), _) => {
+                if let Expr::Variable(name, _) = var.as_ref() {
                     assert_eq!(name, "b");
                 }
             },
@@ -182,8 +179,8 @@ mod increment_decrement_parser_tests {
         
         // c--
         match &result[2] {
-            Stmt::Expression(Expr::PostDecrement(var)) => {
-                if let Expr::Variable(name) = var.as_ref() {
+            Stmt::Expression(Expr::PostDecrement(var, _), _) => {
+                if let Expr::Variable(name, _) = var.as_ref() {
                     assert_eq!(name, "c");
                 }
             },
@@ -192,8 +189,8 @@ mod increment_decrement_parser_tests {
         
         // --d
         match &result[3] {
-            Stmt::Expression(Expr::PreDecrement(var)) => {
-                if let Expr::Variable(name) = var.as_ref() {
+            Stmt::Expression(Expr::PreDecrement(var, _), _) => {
+                if let Expr::Variable(name, _) = var.as_ref() {
                     assert_eq!(name, "d");
                 }
             },
@@ -207,18 +204,18 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Assignment(variable, value) => {
+            Stmt::Assignment(variable, value, _) => {
                 assert_eq!(variable, "result");
                 match value {
-                    Expr::Binary(left, operator, right) => {
+                    Expr::Binary(left, operator, right, _) => {
                         assert_eq!(operator, "+");
                         // Parênteses devem ser transparentes
                         match left.as_ref() {
-                            Expr::PostIncrement(_) => {},
+                            Expr::PostIncrement(_, _) => {},
                             _ => panic!("Expected post-increment inside parentheses"),
                         }
                         match right.as_ref() {
-                            Expr::PreDecrement(_) => {},
+                            Expr::PreDecrement(_, _) => {},
                             _ => panic!("Expected pre-decrement inside parentheses"),
                         }
                     },
@@ -242,9 +239,9 @@ mod increment_decrement_parser_tests {
         
         for (i, stmt) in result.iter().enumerate() {
             match stmt {
-                Stmt::Expression(expr) => {
+                Stmt::Expression(expr, _) => {
                     match expr {
-                        Expr::PostIncrement(_) | Expr::PostDecrement(_) => {},
+                        Expr::PostIncrement(_, _) | Expr::PostDecrement(_, _) => {},
                         _ => panic!("Expected increment/decrement at position {}", i),
                     }
                 },
@@ -260,18 +257,18 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Assignment(variable, value) => {
+            Stmt::Assignment(variable, value, _) => {
                 assert_eq!(variable, "result");
                 // Deve ser (x++) * 2, não x++ * 2 agrupado diferente
                 match value {
-                    Expr::Binary(left, operator, right) => {
+                    Expr::Binary(left, operator, right, _) => {
                         assert_eq!(operator, "*");
                         match left.as_ref() {
-                            Expr::PostIncrement(_) => {},
-                            _ => panic!("Expected post-increment with high precedence"),
+                            Expr::PostIncrement(_, _) => {},
+                            _ => panic!("Expected post-increment in multiplication"),
                         }
                         match right.as_ref() {
-                            Expr::Literal(dryad_parser::Literal::Number(n)) => assert_eq!(*n, 2.0),
+                            Expr::Literal(dryad_parser::Literal::Number(n), _) => assert_eq!(*n, 2.0),
                             _ => panic!("Expected number 2"),
                         }
                     },
@@ -288,28 +285,28 @@ mod increment_decrement_parser_tests {
         
         assert_eq!(result.len(), 1);
         match &result[0] {
-            Stmt::Assignment(variable, value) => {
+            Stmt::Assignment(variable, value, _) => {
                 assert_eq!(variable, "total");
                 // Deve formar: ((++start + end--) - middle)
                 match value {
-                    Expr::Binary(left, op1, right) => {
+                    Expr::Binary(left, op1, right, _) => {
                         assert_eq!(op1, "-");
                         match left.as_ref() {
-                            Expr::Binary(inner_left, op2, inner_right) => {
+                            Expr::Binary(inner_left, op2, inner_right, _) => {
                                 assert_eq!(op2, "+");
                                 match inner_left.as_ref() {
-                                    Expr::PreIncrement(_) => {},
+                                    Expr::PreIncrement(_, _) => {},
                                     _ => panic!("Expected pre-increment"),
                                 }
                                 match inner_right.as_ref() {
-                                    Expr::PostDecrement(_) => {},
+                                    Expr::PostDecrement(_, _) => {},
                                     _ => panic!("Expected post-decrement"),
                                 }
                             },
                             _ => panic!("Expected nested binary expression"),
                         }
                         match right.as_ref() {
-                            Expr::Variable(name) => assert_eq!(name, "middle"),
+                            Expr::Variable(name, _) => assert_eq!(name, "middle"),
                             _ => panic!("Expected variable middle"),
                         }
                     },

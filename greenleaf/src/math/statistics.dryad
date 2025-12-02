@@ -1,0 +1,417 @@
+// ===================================================
+// GREENLEAF - Estatísticas Básicas (Pandas/Statsmodels-like)
+// ===================================================
+// 
+// Implementação básica de funções estatísticas
+// Inspirado em Pandas e Statsmodels, mas simplificado
+//
+// Funcionalidades:
+// - Média, mediana, moda
+// - Desvio padrão, variância
+// - Correlação
+// - Distribuições básicas
+//
+// ===================================================
+
+// Classe Statistics para operações estatísticas
+class Statistics {
+    constructor(data) {
+        this.data = data;  // Array de números
+        this.sorted_data = this.sort_data();
+    }
+    
+    // Ordenar dados
+    function sort_data() {
+        let sorted = [];
+        for (let i = 0; i < this.data.length; i++) {
+            sorted[i] = this.data[i];
+        }
+        // Bubble sort simples
+        for (let i = 0; i < sorted.length - 1; i++) {
+            for (let j = 0; j < sorted.length - i - 1; j++) {
+                if (sorted[j] > sorted[j + 1]) {
+                    let temp = sorted[j];
+                    sorted[j] = sorted[j + 1];
+                    sorted[j + 1] = temp;
+                }
+            }
+        }
+        return sorted;
+    }
+    
+    // Média
+    function mean() {
+        if (this.data.length == 0) return 0;
+        let sum = 0;
+        for (let i = 0; i < this.data.length; i++) {
+            sum += this.data[i];
+        }
+        return sum / this.data.length;
+    }
+    
+    // Mediana
+    function median() {
+        if (this.data.length == 0) return 0;
+        let mid = this.data.length / 2;
+        if (this.data.length % 2 == 0) {
+            return (this.sorted_data[mid - 1] + this.sorted_data[mid]) / 2;
+        } else {
+            return this.sorted_data[mid - 0.5];  // Ajuste para índice baseado em 0
+        }
+    }
+    
+    // Moda (valor mais frequente)
+    function mode() {
+        if (this.data.length == 0) return null;
+        let frequency = {};
+        let max_freq = 0;
+        let mode_val = null;
+        
+        for (let i = 0; i < this.data.length; i++) {
+            let val = this.data[i];
+            if (frequency[val] == null) {
+                frequency[val] = 1;
+            } else {
+                frequency[val]++;
+            }
+            if (frequency[val] > max_freq) {
+                max_freq = frequency[val];
+                mode_val = val;
+            }
+        }
+        return mode_val;
+    }
+    
+    // Variância
+    function variance() {
+        if (this.data.length <= 1) return 0;
+        let mean_val = this.mean();
+        let sum_sq_diff = 0;
+        for (let i = 0; i < this.data.length; i++) {
+            let diff = this.data[i] - mean_val;
+            sum_sq_diff += diff * diff;
+        }
+        return sum_sq_diff / (this.data.length - 1);  // Variância amostral
+    }
+    
+    // Desvio padrão
+    function std_dev() {
+        return sqrt(this.variance());
+    }
+    
+    // Valor mínimo
+    function min() {
+        if (this.data.length == 0) return null;
+        let min_val = this.data[0];
+        for (let i = 1; i < this.data.length; i++) {
+            if (this.data[i] < min_val) {
+                min_val = this.data[i];
+            }
+        }
+        return min_val;
+    }
+    
+    // Valor máximo
+    function max() {
+        if (this.data.length == 0) return null;
+        let max_val = this.data[0];
+        for (let i = 1; i < this.data.length; i++) {
+            if (this.data[i] > max_val) {
+                max_val = this.data[i];
+            }
+        }
+        return max_val;
+    }
+    
+    // Quartis
+    function quartile(q) {
+        if (this.data.length == 0) return 0;
+        let pos = (q / 4) * (this.data.length - 1);
+        let lower = floor(pos);
+        let upper = ceil(pos);
+        if (lower == upper) {
+            return this.sorted_data[lower];
+        } else {
+            return this.sorted_data[lower] + (pos - lower) * (this.sorted_data[upper] - this.sorted_data[lower]);
+        }
+    }
+    
+    // Intervalo interquartil
+    function iqr() {
+        return this.quartile(3) - this.quartile(1);
+    }
+}
+
+// Funções utilitárias
+
+// Correlação de Pearson entre duas séries
+function correlation(x, y) {
+    if (x.length != y.length || x.length == 0) {
+        return 0;
+    }
+    
+    let stats_x = new Statistics(x);
+    let stats_y = new Statistics(y);
+    
+    let mean_x = stats_x.mean();
+    let mean_y = stats_y.mean();
+    
+    let numerator = 0;
+    let sum_sq_x = 0;
+    let sum_sq_y = 0;
+    
+    for (let i = 0; i < x.length; i++) {
+        let dx = x[i] - mean_x;
+        let dy = y[i] - mean_y;
+        numerator += dx * dy;
+        sum_sq_x += dx * dx;
+        sum_sq_y += dy * dy;
+    }
+    
+    let denominator = sqrt(sum_sq_x * sum_sq_y);
+    if (denominator == 0) return 0;
+    
+    return numerator / denominator;
+}
+
+// Covariância
+function covariance(x, y) {
+    if (x.length != y.length || x.length == 0) {
+        return 0;
+    }
+    
+    let stats_x = new Statistics(x);
+    let stats_y = new Statistics(y);
+    
+    let mean_x = stats_x.mean();
+    let mean_y = stats_y.mean();
+    
+    let sum = 0;
+    for (let i = 0; i < x.length; i++) {
+        sum += (x[i] - mean_x) * (y[i] - mean_y);
+    }
+    
+    return sum / (x.length - 1);
+}
+
+// Distribuição normal - densidade de probabilidade
+function normal_pdf(x, mean, std_dev) {
+    let variance = std_dev * std_dev;
+    let diff = x - mean;
+    return (1 / sqrt(2 * PI * variance)) * exp(-(diff * diff) / (2 * variance));
+}
+
+// Distribuição normal - função cumulativa (aproximada)
+function normal_cdf(x, mean, std_dev) {
+    // Aproximação usando série de Taylor
+    let z = (x - mean) / std_dev;
+    let t = 1 / (1 + 0.2316419 * abs(z));
+    let d = 0.3989423 * exp(-z * z / 2);
+    let prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    
+    if (z > 0) {
+        prob = 1 - prob;
+    }
+    
+    return prob;
+}
+
+// Teste t simples (comparação de médias)
+function t_test(sample1, sample2) {
+    let stats1 = new Statistics(sample1);
+    let stats2 = new Statistics(sample2);
+    
+    let mean1 = stats1.mean();
+    let mean2 = stats2.mean();
+    let var1 = stats1.variance();
+    let var2 = stats2.variance();
+    let n1 = sample1.length;
+    let n2 = sample2.length;
+    
+    let t = (mean1 - mean2) / sqrt(var1/n1 + var2/n2);
+    
+    // Graus de liberdade aproximados
+    let df = ((var1/n1 + var2/n2) * (var1/n1 + var2/n2)) / 
+             ((var1/n1 * var1/n1)/(n1-1) + (var2/n2 * var2/n2)/(n2-1));
+    
+    return {"t_statistic": t, "degrees_of_freedom": df};
+}
+
+// ===================================================
+// DISTRIBUIÇÕES ESTATÍSTICAS EXPANDIDAS
+// ===================================================
+
+// Distribuição binomial - probabilidade
+export function binomial_pmf(k, n, p) {
+    // P(X = k) = C(n,k) * p^k * (1-p)^(n-k)
+    let combination = 1;
+    
+    // Calcular C(n,k)
+    for (let i = 0; i < k; i++) {
+        combination = combination * (n - i) / (i + 1);
+    }
+    
+    let p_k = 1;
+    for (let i = 0; i < k; i++) {
+        p_k = p_k * p;
+    }
+    
+    let p_nk = 1;
+    for (let i = 0; i < (n - k); i++) {
+        p_nk = p_nk * (1 - p);
+    }
+    
+    return combination * p_k * p_nk;
+}
+
+// Distribuição de Poisson
+export function poisson_pmf(k, lambda) {
+    // P(X = k) = (lambda^k * e^(-lambda)) / k!
+    let lambda_k = 1;
+    for (let i = 0; i < k; i++) {
+        lambda_k = lambda_k * lambda;
+    }
+    
+    let factorial_k = 1;
+    for (let i = 2; i <= k; i++) {
+        factorial_k = factorial_k * i;
+    }
+    
+    // Aproximação de e^(-lambda)
+    let e_term = 1;
+    let exp_val = -lambda;
+    for (let i = 1; i <= 20; i++) {
+        let pow_term = 1;
+        for (let j = 0; j < i; j++) {
+            pow_term = pow_term * exp_val;
+        }
+        let fact = 1;
+        for (let j = 2; j <= i; j++) {
+            fact = fact * j;
+        }
+        e_term = e_term + (pow_term / fact);
+    }
+    
+    return (lambda_k * e_term) / factorial_k;
+}
+
+// Distribuição exponencial
+export function exponential_pdf(x, lambda) {
+    if (x < 0) {
+        return 0;
+    }
+    
+    // f(x) = lambda * e^(-lambda * x)
+    let exp_term = -lambda * x;
+    let e_val = 1;
+    
+    for (let i = 1; i <= 20; i++) {
+        let pow_term = 1;
+        for (let j = 0; j < i; j++) {
+            pow_term = pow_term * exp_term;
+        }
+        let fact = 1;
+        for (let j = 2; j <= i; j++) {
+            fact = fact * j;
+        }
+        e_val = e_val + (pow_term / fact);
+    }
+    
+    return lambda * e_val;
+}
+
+// ===================================================
+// REGRESSÃO E ANÁLISE
+// ===================================================
+
+// Regressão linear simples
+export function linear_regression(x, y) {
+    if (x.length != y.length) {
+        return [0, 0];
+    }
+    
+    let n = x.length;
+    let sum_x = 0;
+    let sum_y = 0;
+    let sum_xy = 0;
+    let sum_x2 = 0;
+    
+    for (let i = 0; i < n; i++) {
+        sum_x = sum_x + x[i];
+        sum_y = sum_y + y[i];
+        sum_xy = sum_xy + (x[i] * y[i]);
+        sum_x2 = sum_x2 + (x[i] * x[i]);
+    }
+    
+    let mean_x = sum_x / n;
+    let mean_y = sum_y / n;
+    
+    // Coeficiente angular (slope)
+    let slope = (sum_xy - n * mean_x * mean_y) / (sum_x2 - n * mean_x * mean_x);
+    
+    // Intercepto
+    let intercept = mean_y - slope * mean_x;
+    
+    return [slope, intercept];
+}
+
+// R² (coeficiente de determinação)
+export function r_squared(x, y) {
+    let regression = linear_regression(x, y);
+    let slope = regression[0];
+    let intercept = regression[1];
+    
+    let stats_y = new Statistics(y);
+    let mean_y = stats_y.mean();
+    
+    let ss_tot = 0;
+    let ss_res = 0;
+    
+    for (let i = 0; i < y.length; i++) {
+        let y_pred = slope * x[i] + intercept;
+        ss_tot = ss_tot + ((y[i] - mean_y) * (y[i] - mean_y));
+        ss_res = ss_res + ((y[i] - y_pred) * (y[i] - y_pred));
+    }
+    
+    return 1 - (ss_res / ss_tot);
+}
+
+// Intervalo de confiança para média
+export function confidence_interval(data, confidence_level) {
+    let stats = new Statistics(data);
+    let mean = stats.mean();
+    let std = stats.std_dev();
+    let n = data.length;
+    
+    // Z-score para níveis comuns
+    let z = 1.96;  // 95% padrão
+    if (confidence_level == 0.90) {
+        z = 1.645;
+    } else if (confidence_level == 0.99) {
+        z = 2.576;
+    }
+    
+    let margin = z * std;
+    
+    return [mean - margin, mean + margin];
+}
+
+// Percentis personalizados
+export function percentile(data, p) {
+    let stats = new Statistics(data);
+    let sorted = stats.sort_data();
+    let n = sorted.length;
+    
+    let index = (p / 100) * (n - 1);
+    let lower_idx = 0;
+    
+    while (lower_idx < index && lower_idx < n - 1) {
+        lower_idx = lower_idx + 1;
+    }
+    
+    if (lower_idx >= n - 1) {
+        return sorted[n - 1];
+    }
+    
+    return sorted[lower_idx];
+}

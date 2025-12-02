@@ -1,6 +1,6 @@
 // crates/dryad_parser/tests/parser_tests.rs
 use dryad_parser::{Parser, Expr, Literal, Stmt};
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 use dryad_errors::DryadError;
 
 #[cfg(test)]
@@ -12,12 +12,9 @@ mod parser_tests {
         let mut tokens = Vec::new();
         
         loop {
-            let token = lexer.next_token()?;
-            if matches!(token, Token::Eof) {
-                tokens.push(token);
-                break;
-            }
-            tokens.push(token);
+            let t = lexer.next_token()?;
+            if let Token::Eof = t.token { tokens.push(t); break; }
+            tokens.push(t);
         }
         
         let mut parser = Parser::new(tokens);
@@ -29,7 +26,7 @@ mod parser_tests {
         }
         
         match &program.statements[0] {
-            Stmt::Expression(expr) => Ok(expr.clone()),
+            Stmt::Expression(expr, _) => Ok(expr.clone()),
             _ => Err(DryadError::new(2001, "Esperado statement de expressão")),
         }
     }
@@ -39,7 +36,7 @@ mod parser_tests {
     fn test_parse_number() {
         let expr = parse_expression("42").unwrap();
         match expr {
-            Expr::Literal(Literal::Number(n)) => assert_eq!(n, 42.0),
+            Expr::Literal(Literal::Number(n), _) => assert_eq!(n, 42.0),
             _ => panic!("Esperado número literal"),
         }
     }
@@ -48,7 +45,7 @@ mod parser_tests {
     fn test_parse_string() {
         let expr = parse_expression("\"Hello\"").unwrap();
         match expr {
-            Expr::Literal(Literal::String(s)) => assert_eq!(s, "Hello"),
+            Expr::Literal(Literal::String(s), _) => assert_eq!(s, "Hello"),
             _ => panic!("Esperado string literal"),
         }
     }
@@ -57,7 +54,7 @@ mod parser_tests {
     fn test_parse_boolean_true() {
         let expr = parse_expression("true").unwrap();
         match expr {
-            Expr::Literal(Literal::Bool(b)) => assert_eq!(b, true),
+            Expr::Literal(Literal::Bool(b), _) => assert_eq!(b, true),
             _ => panic!("Esperado boolean literal"),
         }
     }
@@ -66,7 +63,7 @@ mod parser_tests {
     fn test_parse_boolean_false() {
         let expr = parse_expression("false").unwrap();
         match expr {
-            Expr::Literal(Literal::Bool(b)) => assert_eq!(b, false),
+            Expr::Literal(Literal::Bool(b), _) => assert_eq!(b, false),
             _ => panic!("Esperado boolean literal"),
         }
     }
@@ -75,7 +72,7 @@ mod parser_tests {
     fn test_parse_null() {
         let expr = parse_expression("null").unwrap();
         match expr {
-            Expr::Literal(Literal::Null) => {},
+            Expr::Literal(Literal::Null, _) => {},
             _ => panic!("Esperado null literal"),
         }
     }
@@ -85,7 +82,7 @@ mod parser_tests {
     fn test_parse_variable() {
         let expr = parse_expression("variable_name").unwrap();
         match expr {
-            Expr::Variable(name) => assert_eq!(name, "variable_name"),
+            Expr::Variable(name, _) => assert_eq!(name, "variable_name"),
             _ => panic!("Esperado variável"),
         }
     }
@@ -95,10 +92,10 @@ mod parser_tests {
     fn test_parse_addition() {
         let expr = parse_expression("2 + 3").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "+");
                 match (*left, *right) {
-                    (Expr::Literal(Literal::Number(2.0)), Expr::Literal(Literal::Number(3.0))) => {},
+                    (Expr::Literal(Literal::Number(2.0), _), Expr::Literal(Literal::Number(3.0), _)) => {},
                     _ => panic!("Operandos incorretos"),
                 }
             },
@@ -110,10 +107,10 @@ mod parser_tests {
     fn test_parse_subtraction() {
         let expr = parse_expression("5 - 2").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "-");
                 match (*left, *right) {
-                    (Expr::Literal(Literal::Number(5.0)), Expr::Literal(Literal::Number(2.0))) => {},
+                    (Expr::Literal(Literal::Number(5.0), _), Expr::Literal(Literal::Number(2.0), _)) => {},
                     _ => panic!("Operandos incorretos"),
                 }
             },
@@ -125,10 +122,10 @@ mod parser_tests {
     fn test_parse_multiplication() {
         let expr = parse_expression("3 * 4").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "*");
                 match (*left, *right) {
-                    (Expr::Literal(Literal::Number(3.0)), Expr::Literal(Literal::Number(4.0))) => {},
+                    (Expr::Literal(Literal::Number(3.0), _), Expr::Literal(Literal::Number(4.0), _)) => {},
                     _ => panic!("Operandos incorretos"),
                 }
             },
@@ -140,10 +137,10 @@ mod parser_tests {
     fn test_parse_division() {
         let expr = parse_expression("8 / 2").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "/");
                 match (*left, *right) {
-                    (Expr::Literal(Literal::Number(8.0)), Expr::Literal(Literal::Number(2.0))) => {},
+                    (Expr::Literal(Literal::Number(8.0), _), Expr::Literal(Literal::Number(2.0), _)) => {},
                     _ => panic!("Operandos incorretos"),
                 }
             },
@@ -156,15 +153,15 @@ mod parser_tests {
     fn test_operator_precedence() {
         let expr = parse_expression("2 + 3 * 4").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "+");
                 // Deve ser (2 + (3 * 4))
-                match *left {
-                    Expr::Literal(Literal::Number(2.0)) => {},
+                    match *left {
+                        Expr::Literal(Literal::Number(2.0), _) => {},
                     _ => panic!("Lado esquerdo incorreto"),
                 }
-                match *right {
-                    Expr::Binary(_, mult_op, _) => assert_eq!(mult_op, "*"),
+                    match *right {
+                        Expr::Binary(_, mult_op, _, _) => assert_eq!(mult_op, "*"),
                     _ => panic!("Lado direito deve ser multiplicação"),
                 }
             },
@@ -177,7 +174,7 @@ mod parser_tests {
     fn test_parse_equality() {
         let expr = parse_expression("5 == 5").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "=="),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "=="),
             _ => panic!("Esperado comparação de igualdade"),
         }
     }
@@ -186,7 +183,7 @@ mod parser_tests {
     fn test_parse_inequality() {
         let expr = parse_expression("3 != 4").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "!="),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "!="),
             _ => panic!("Esperado comparação de desigualdade"),
         }
     }
@@ -195,7 +192,7 @@ mod parser_tests {
     fn test_parse_less_than() {
         let expr = parse_expression("2 < 5").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "<"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "<"),
             _ => panic!("Esperado comparação menor que"),
         }
     }
@@ -204,7 +201,7 @@ mod parser_tests {
     fn test_parse_greater_than() {
         let expr = parse_expression("7 > 3").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, ">"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, ">"),
             _ => panic!("Esperado comparação maior que"),
         }
     }
@@ -214,7 +211,7 @@ mod parser_tests {
     fn test_parse_logical_and() {
         let expr = parse_expression("true && false").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "&&"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "&&"),
             _ => panic!("Esperado operador lógico AND"),
         }
     }
@@ -223,7 +220,7 @@ mod parser_tests {
     fn test_parse_logical_or() {
         let expr = parse_expression("true || false").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "||"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "||"),
             _ => panic!("Esperado operador lógico OR"),
         }
     }
@@ -233,15 +230,15 @@ mod parser_tests {
     fn test_parse_parentheses() {
         let expr = parse_expression("(2 + 3) * 4").unwrap();
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "*");
                 // Verifica se os parênteses alteraram a precedência
-                match *left {
-                    Expr::Binary(_, add_op, _) => assert_eq!(add_op, "+"),
+                    match *left {
+                        Expr::Binary(_, add_op, _, _) => assert_eq!(add_op, "+"),
                     _ => panic!("Lado esquerdo deve ser adição"),
                 }
-                match *right {
-                    Expr::Literal(Literal::Number(4.0)) => {},
+                    match *right {
+                        Expr::Literal(Literal::Number(4.0), _) => {},
                     _ => panic!("Lado direito incorreto"),
                 }
             },
@@ -276,7 +273,7 @@ mod parser_tests {
         let expr = parse_expression("(2 + 3) * 4 == 20 && true").unwrap();
         // Deve ser parseado como: ((((2 + 3) * 4) == 20) && true)
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "&&"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "&&"),
             _ => panic!("Operador principal deve ser &&"),
         }
     }
@@ -286,14 +283,14 @@ mod parser_tests {
         let expr = parse_expression("\"Hello\" + \" \" + \"World\"").unwrap();
         // Deve ser parseado da esquerda para a direita: (("Hello" + " ") + "World")
         match expr {
-            Expr::Binary(left, op, right) => {
+            Expr::Binary(left, op, right, _) => {
                 assert_eq!(op, "+");
                 match *left {
-                    Expr::Binary(_, inner_op, _) => assert_eq!(inner_op, "+"),
+                    Expr::Binary(_, inner_op, _, _) => assert_eq!(inner_op, "+"),
                     _ => panic!("Lado esquerdo deve ser concatenação"),
                 }
                 match *right {
-                    Expr::Literal(Literal::String(s)) => assert_eq!(s, "World"),
+                    Expr::Literal(Literal::String(s), _) => assert_eq!(s, "World"),
                     _ => panic!("Lado direito incorreto"),
                 }
             },
@@ -318,7 +315,7 @@ mod parser_tests {
     fn test_nested_parentheses() {
         let expr = parse_expression("((2 + 3))").unwrap();
         match expr {
-            Expr::Binary(_, op, _) => assert_eq!(op, "+"),
+            Expr::Binary(_, op, _, _) => assert_eq!(op, "+"),
             _ => panic!("Esperado expressão de adição aninhada"),
         }
     }

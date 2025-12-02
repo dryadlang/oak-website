@@ -14,7 +14,7 @@ fn test_simple_dot() {
     let token3 = lexer.next_token();
     println!("Token 3: {:?}", token3);
     
-    assert_eq!(token1.unwrap(), Token::Identifier("a".to_string()));
-    assert_eq!(token2.unwrap(), Token::Symbol('.'));
-    assert_eq!(token3.unwrap(), Token::Identifier("b".to_string()));
+    assert_eq!(token1.unwrap().token, Token::Identifier("a".to_string()));
+    assert_eq!(token2.unwrap().token, Token::Symbol('.'));
+    assert_eq!(token3.unwrap().token, Token::Identifier("b".to_string()));
 }

@@ -1,4 +1,4 @@
-use dryad_parser::{Parser, ast::{Stmt, Expr}};
+use dryad_parser::Parser;
 use dryad_lexer::{Lexer, Token};
 
 fn debug_parse(input: &str) {
@@ -7,15 +7,16 @@ fn debug_parse(input: &str) {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
-    loop {
-        match lexer.next_token().unwrap() {
-            Token::Eof => break,
-            token => {
-                println!("Token: {:?}", token);
-                tokens.push(token);
+        loop {
+            let token_with_loc = lexer.next_token().unwrap();
+            match token_with_loc.token {
+                Token::Eof => break,
+                ref token => {
+                    println!("Token: {:?}", token);
+                    tokens.push(token_with_loc);
+                }
             }
         }
-    }
     
     let mut parser = Parser::new(tokens);
     match parser.parse() {

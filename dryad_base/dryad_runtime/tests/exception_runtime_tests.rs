@@ -10,7 +10,7 @@ mod exception_runtime_tests {
         
         loop {
             match lexer.next_token() {
-                Ok(token) if token == dryad_lexer::token::Token::Eof => {
+                Ok(token) if token.token == dryad_lexer::token::Token::Eof => {
                     tokens.push(token);
                     break;
                 }

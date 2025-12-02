@@ -1,77 +1,86 @@
 services:
-  # Laravel Frontend & Registry API
-  laravel:
-    build:
-      context: ./dryad-web
-      dockerfile: Dockerfile
-    ports:
-      - "7800:80"
-    volumes:
-      - ./dryad-web:/var/www/html
-      - laravel_storage:/var/www/html/storage
+  # PostgreSQL Database para Oak Registry
+  oak-postgres:
+    image: postgres:15-alpine
+    container_name: oak-postgres-db
     environment:
-      - DB_CONNECTION=mysql
-      - DB_HOST=mariadb
-      - DB_PORT=3306
-      - DB_DATABASE=dryad
-      - DB_USERNAME=dryad
-      - DB_PASSWORD=dryad_pass
-      - FORGEJO_URL=http://forgejo:3000
-      - FORGEJO_TOKEN=${FORGEJO_TOKEN:-}
-      - APP_URL=http://localhost:8000
-      - APP_ENV=local
-      - APP_DEBUG=true
-    depends_on:
-      - mariadb
-      - forgejo
+      - POSTGRES_DB=oak_registry
+      - POSTGRES_USER=oak_user
+      - POSTGRES_PASSWORD=oak_secure_pass_2024
+    volumes:
+      - oak_postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
     networks:
       - oak_network
+    restart: unless-stopped
 
-  # MariaDB Database
-  mariadb:
-    image: mariadb:11
-    environment:
-      - MYSQL_ROOT_PASSWORD=root_pass
-      - MYSQL_DATABASE=dryad
-      - MYSQL_USER=dryad
-      - MYSQL_PASSWORD=dryad_pass
-    volumes:
-      - mariadb_data:/var/lib/mysql
-    ports:
-      - "7832:3306"
-    networks:
-      - oak_network
-
-  # Forgejo Git Server
-  forgejo:
-    image: data.forgejo.org/forgejo/forgejo:13
+  # Gogs Git Server (usando SQLite para evitar dependência do PostgreSQL)
+  gogs:
+    image: gogs/gogs:latest
+    container_name: oak-gogs
     environment:
       - USER_UID=1000
       - USER_GID=1000
-      - FORGEJO__database__DB_TYPE=sqlite3
-      - FORGEJO__database__PATH=/data/forgejo.db
-      - FORGEJO__server__DOMAIN=localhost
-      - FORGEJO__server__HTTP_PORT=3000
-      - FORGEJO__server__ROOT_URL=http://localhost:7850/
-      - FORGEJO__server__SSH_PORT=22
-      - FORGEJO__server__START_SSH_SERVER=true
-      - FORGEJO__service__DISABLE_REGISTRATION=false
-      - FORGEJO__service__REQUIRE_SIGNIN_VIEW=false
-      - FORGEJO__actions__ENABLED=false
     volumes:
-      - forgejo_data:/data
-      - /etc/timezone:/etc/timezone:ro
-      - /etc/localtime:/etc/localtime:ro
+      - gogs_data:/data
     ports:
-      - "7850:3000"
-      - "7822:22"
+      - "10022:22"
+      - "10880:3000"
     networks:
       - oak_network
+    restart: unless-stopped
+
+  # Registry API Next.js
+  registry-api:
+    build:
+      context: ./registry-nextjs
+      dockerfile: Dockerfile
+    container_name: oak-registry-api
+    environment:
+      - DB_HOST=oak-postgres
+      - DB_PORT=5432
+      - DB_NAME=oak_registry
+      - DB_USER=oak_user
+      - DB_PASSWORD=oak_secure_pass_2024
+      - JWT_SECRET=oak-jwt-secret-key-change-in-production-2024
+      - GOGS_URL=http://oak-gogs:3000
+      - GOGS_PUBLIC_URL=http://localhost:10880
+      - GOGS_API_URL=http://oak-gogs:3000/api/v1
+      - GOGS_TOKEN=${GOGS_TOKEN:-}
+      - GOGS_OWNER=dryad-packages
+      - OAK_CLI_PATH=/app/dryad_base/target/release/oak
+      - PORT=3000
+    volumes:
+      - ./dryad_base:/app/dryad_base:ro
+    ports:
+      - "4000:3000"
+    depends_on:
+      - oak-postgres
+      - gogs
+    networks:
+      - oak_network
+    restart: unless-stopped
+
+  # Registry Frontend Next.js
+  registry-frontend:
+    build:
+      context: ./registry-frontend
+      dockerfile: Dockerfile
+    container_name: oak-registry-frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://100.109.180.124:4000
+    ports:
+      - "3002:3000"
+    depends_on:
+      - registry-api
+    networks:
+      - oak_network
+    restart: unless-stopped
 
 volumes:
-  mariadb_data:
-  forgejo_data:
-  laravel_storage:
+  oak_postgres_data:
+  gogs_data:
 
 networks:
   oak_network:

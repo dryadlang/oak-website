@@ -1,0 +1,458 @@
+// ===================================================
+// GREENLEAF - Arrays Multidimensionais (NumPy-like)
+// ===================================================
+// 
+// Implementação básica de arrays multidimensionais
+// Inspirado em NumPy, mas simplificado para Dryad
+//
+// Funcionalidades:
+// - Criação de arrays
+// - Operações básicas (+, -, *, /)
+// - Funções de agregação (sum, mean, etc.)
+// - Indexação básica
+//
+// ===================================================
+
+// Classe Array para representar arrays multidimensionais
+class Array {
+    // Construtor
+    constructor(data, shape) {
+        this.data = data;     // Array de dados (achatado)
+        this.shape = shape;   // Forma do array [linhas, colunas]
+        this.size = this.calculate_size();
+    }
+    
+    // Calcular tamanho total
+    function calculate_size() {
+        let total = 1;
+        for (let i = 0; i < this.shape.length; i++) {
+            total *= this.shape[i];
+        }
+        return total;
+    }
+    
+    // Verificar se índices são válidos
+    function check_bounds(indices) {
+        if (indices.length != this.shape.length) {
+            return false;
+        }
+        for (let i = 0; i < indices.length; i++) {
+            if (indices[i] < 0 || indices[i] >= this.shape[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+    
+    // Converter índices multidimensionais para índice linear
+    function flatten_index(indices) {
+        let flat_index = 0;
+        let stride = 1;
+        for (let i = this.shape.length - 1; i >= 0; i--) {
+            flat_index += indices[i] * stride;
+            stride *= this.shape[i];
+        }
+        return flat_index;
+    }
+    
+    // Obter elemento por índices
+    function get(indices) {
+        if (!this.check_bounds(indices)) {
+            print("Erro: Índices fora dos limites!");
+            return null;
+        }
+        let flat_index = this.flatten_index(indices);
+        return this.data[flat_index];
+    }
+    
+    // Definir elemento por índices
+    function set(indices, value) {
+        if (!this.check_bounds(indices)) {
+            print("Erro: Índices fora dos limites!");
+            return false;
+        }
+        let flat_index = this.flatten_index(indices);
+        this.data[flat_index] = value;
+        return true;
+    }
+    
+    // Operações básicas com escalares
+    function add_scalar(scalar) {
+        let new_data = [];
+        for (let i = 0; i < this.data.length; i++) {
+            new_data[i] = this.data[i] + scalar;
+        }
+        return new Array(new_data, this.shape);
+    }
+    
+    function multiply_scalar(scalar) {
+        let new_data = [];
+        for (let i = 0; i < this.data.length; i++) {
+            new_data[i] = this.data[i] * scalar;
+        }
+        return new Array(new_data, this.shape);
+    }
+    
+    // Soma de todos os elementos
+    function sum() {
+        let total = 0;
+        for (let i = 0; i < this.data.length; i++) {
+            total += this.data[i];
+        }
+        return total;
+    }
+    
+    // Média dos elementos
+    function mean() {
+        if (this.size == 0) return 0;
+        return this.sum() / this.size;
+    }
+    
+    // Valor mínimo
+    function min() {
+        if (this.size == 0) return null;
+        let min_val = this.data[0];
+        for (let i = 1; i < this.data.length; i++) {
+            if (this.data[i] < min_val) {
+                min_val = this.data[i];
+            }
+        }
+        return min_val;
+    }
+    
+    // Valor máximo
+    function max() {
+        if (this.size == 0) return null;
+        let max_val = this.data[0];
+        for (let i = 1; i < this.data.length; i++) {
+            if (this.data[i] > max_val) {
+                max_val = this.data[i];
+            }
+        }
+        return max_val;
+    }
+    
+    // Representação em string
+    function to_string() {
+        let result = "Array(shape=[";
+        for (let i = 0; i < this.shape.length; i++) {
+            result += this.shape[i];
+            if (i < this.shape.length - 1) result += ",";
+        }
+        result += "], data=[";
+        for (let i = 0; i < this.data.length; i++) {
+            result += this.data[i];
+            if (i < this.data.length - 1) result += ",";
+        }
+        result += "])";
+        return result;
+    }
+}
+
+// Funções utilitárias para criação de arrays
+
+// Criar array de zeros
+function zeros(shape) {
+    let size = 1;
+    for (let i = 0; i < shape.length; i++) {
+        size *= shape[i];
+    }
+    let data = [];
+    for (let i = 0; i < size; i++) {
+        data[i] = 0;
+    }
+    return new Array(data, shape);
+}
+
+// Criar array de uns
+function ones(shape) {
+    let size = 1;
+    for (let i = 0; i < shape.length; i++) {
+        size *= shape[i];
+    }
+    let data = [];
+    for (let i = 0; i < size; i++) {
+        data[i] = 1;
+    }
+    return new Array(data, shape);
+}
+
+// Criar array com valores sequenciais
+function arange(start, end, step) {
+    if (step == null) step = 1;
+    let data = [];
+    for (let i = start; i < end; i += step) {
+        data.push(i);
+    }
+    return new Array(data, [data.length]);
+}
+
+// Criar array 2D identidade (simplificado para quadrada)
+function eye(size) {
+    let data = [];
+    for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size; j++) {
+            if (i == j) {
+                data.push(1);
+            } else {
+                data.push(0);
+            }
+        }
+    }
+    return new Array(data, [size, size]);
+}
+
+// Operações entre arrays (simplificado - assume mesma forma)
+function add_arrays(a, b) {
+    if (a.size != b.size) {
+        print("Erro: Arrays devem ter o mesmo tamanho!");
+        return null;
+    }
+    let new_data = [];
+    for (let i = 0; i < a.data.length; i++) {
+        new_data[i] = a.data[i] + b.data[i];
+    }
+    return new Array(new_data, a.shape);
+}
+
+function multiply_arrays(a, b) {
+    if (a.size != b.size) {
+        print("Erro: Arrays devem ter o mesmo tamanho!");
+        return null;
+    }
+    let new_data = [];
+    for (let i = 0; i < a.data.length; i++) {
+        new_data[i] = a.data[i] * b.data[i];
+    }
+    return new Array(new_data, a.shape);
+}
+
+// Produto escalar (dot product) para vetores 1D
+function dot(a, b) {
+    if (a.shape.length != 1 || b.shape.length != 1 || a.size != b.size) {
+        print("Erro: Ambos devem ser vetores 1D de mesmo tamanho!");
+        return null;
+    }
+    let result = 0;
+    for (let i = 0; i < a.size; i++) {
+        result += a.data[i] * b.data[i];
+    }
+    return result;
+}
+
+// ===================================================
+// OPERAÇÕES MATRICIAIS AVANÇADAS
+// ===================================================
+
+// Transpor matriz
+export function transpose(arr) {
+    // Para matriz 2D
+    if (arr.shape.length == 2) {
+        let rows = arr.shape[0];
+        let cols = arr.shape[1];
+        let new_data = [];
+        
+        for (let j = 0; j < cols; j++) {
+            for (let i = 0; i < rows; i++) {
+                new_data = new_data + [arr.data[i * cols + j]];
+            }
+        }
+        
+        return new Array(new_data, [cols, rows]);
+    }
+    
+    return arr;
+}
+
+// Reshape array
+export function reshape(arr, new_shape) {
+    let total_size = 1;
+    for (let i = 0; i < new_shape.length; i++) {
+        total_size = total_size * new_shape[i];
+    }
+    
+    if (total_size != arr.data.length) {
+        print("Erro: Tamanho incompatível para reshape");
+        return arr;
+    }
+    
+    return new Array(arr.data, new_shape);
+}
+
+// Concatenar arrays
+export function concatenate(arrays) {
+    if (arrays.length == 0) {
+        return zeros(0);
+    }
+    
+    let combined_data = [];
+    for (let i = 0; i < arrays.length; i++) {
+        for (let j = 0; j < arrays[i].data.length; j++) {
+            combined_data = combined_data + [arrays[i].data[j]];
+        }
+    }
+    
+    return new Array(combined_data, [combined_data.length]);
+}
+
+// Linspace - array com valores espaçados uniformemente
+export function linspace(start, end, num) {
+    if (num <= 1) {
+        return new Array([start], [1]);
+    }
+    
+    let step = (end - start) / (num - 1);
+    let data = [];
+    
+    for (let i = 0; i < num; i++) {
+        data = data + [start + (i * step)];
+    }
+    
+    return new Array(data, [num]);
+}
+
+// Logspace - array com valores espaçados logaritmicamente  
+export function logspace(start, end, num) {
+    if (num <= 1) {
+        let val = 10;
+        for (let i = 1; i < start; i++) {
+            val = val * 10;
+        }
+        return new Array([val], [1]);
+    }
+    
+    let step = (end - start) / (num - 1);
+    let data = [];
+    
+    for (let i = 0; i < num; i++) {
+        let exponent = start + (i * step);
+        let val = 1;
+        for (let j = 0; j < exponent; j++) {
+            val = val * 10;
+        }
+        data = data + [val];
+    }
+    
+    return new Array(data, [num]);
+}
+
+// Clip - limitar valores em um intervalo
+export function clip(arr, min_val, max_val) {
+    let clipped = [];
+    
+    for (let i = 0; i < arr.data.length; i++) {
+        let val = arr.data[i];
+        if (val < min_val) {
+            clipped = clipped + [min_val];
+        } else if (val > max_val) {
+            clipped = clipped + [max_val];
+        } else {
+            clipped = clipped + [val];
+        }
+    }
+    
+    return new Array(clipped, arr.shape);
+}
+
+// Absolute - valores absolutos
+export function abs_array(arr) {
+    let result = [];
+    
+    for (let i = 0; i < arr.data.length; i++) {
+        let val = arr.data[i];
+        if (val < 0) {
+            result = result + [-val];
+        } else {
+            result = result + [val];
+        }
+    }
+    
+    return new Array(result, arr.shape);
+}
+
+// Round - arredondar valores
+export function round_array(arr, decimals) {
+    let result = [];
+    let multiplier = 1;
+    
+    for (let i = 0; i < decimals; i++) {
+        multiplier = multiplier * 10;
+    }
+    
+    for (let i = 0; i < arr.data.length; i++) {
+        let val = arr.data[i] * multiplier;
+        let rounded = 0;
+        
+        if (val >= 0) {
+            rounded = val + 0.5;
+        } else {
+            rounded = val - 0.5;
+        }
+        
+        result = result + [rounded / multiplier];
+    }
+    
+    return new Array(result, arr.shape);
+}
+
+// Unique - valores únicos (simplificado)
+export function unique(arr) {
+    let seen = [];
+    let result = [];
+    
+    for (let i = 0; i < arr.data.length; i++) {
+        let val = arr.data[i];
+        let found = false;
+        
+        for (let j = 0; j < seen.length; j++) {
+            if (seen[j] == val) {
+                found = true;
+            }
+        }
+        
+        if (!found) {
+            seen = seen + [val];
+            result = result + [val];
+        }
+    }
+    
+    return new Array(result, [result.length]);
+}
+
+// Argmax - índice do valor máximo
+export function argmax(arr) {
+    if (arr.data.length == 0) {
+        return -1;
+    }
+    
+    let max_idx = 0;
+    let max_val = arr.data[0];
+    
+    for (let i = 1; i < arr.data.length; i++) {
+        if (arr.data[i] > max_val) {
+            max_val = arr.data[i];
+            max_idx = i;
+        }
+    }
+    
+    return max_idx;
+}
+
+// Argmin - índice do valor mínimo
+export function argmin(arr) {
+    if (arr.data.length == 0) {
+        return -1;
+    }
+    
+    let min_idx = 0;
+    let min_val = arr.data[0];
+    
+    for (let i = 1; i < arr.data.length; i++) {
+        if (arr.data[i] < min_val) {
+            min_val = arr.data[i];
+            min_idx = i;
+        }
+    }
+    
+    return min_idx;
+}

@@ -1,36 +1,36 @@
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::{Token, TokenWithLocation}};
 
 #[test]
 fn test_tokenize_left_brace() {
     let mut lexer = Lexer::new("{");
     let token = lexer.next_token().unwrap();
-    assert!(matches!(token, Token::Symbol('{')));
+    assert!(matches!(token.token, Token::Symbol('{')));
     
     let token = lexer.next_token().unwrap();
-    assert!(matches!(token, Token::Eof));
+    assert!(matches!(token.token, Token::Eof));
 }
 
 #[test]
 fn test_tokenize_right_brace() {
     let mut lexer = Lexer::new("}");
     let token = lexer.next_token().unwrap();
-    assert!(matches!(token, Token::Symbol('}')));
+    assert!(matches!(token.token, Token::Symbol('}')));
     
     let token = lexer.next_token().unwrap();
-    assert!(matches!(token, Token::Eof));
+    assert!(matches!(token.token, Token::Eof));
 }
 
 #[test]
 fn test_braces_together() {
     let mut lexer = Lexer::new("{}");
     let token1 = lexer.next_token().unwrap();
-    assert!(matches!(token1, Token::Symbol('{')));
+    assert!(matches!(token1.token, Token::Symbol('{')));
     
     let token2 = lexer.next_token().unwrap();
-    assert!(matches!(token2, Token::Symbol('}')));
+    assert!(matches!(token2.token, Token::Symbol('}')));
     
     let token3 = lexer.next_token().unwrap();
-    assert!(matches!(token3, Token::Eof));
+    assert!(matches!(token3.token, Token::Eof));
 }
 
 #[test]
@@ -63,8 +63,8 @@ fn test_nested_blocks() {
     let tokens = collect_tokens(&mut lexer);
     
     // Should have 3 opening braces and 3 closing braces
-    let open_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('{'))).count();
-    let close_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('}'))).count();
+    let open_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('{'))).count();
+    let close_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('}'))).count();
     
     assert_eq!(open_count, 3);
     assert_eq!(close_count, 3);
@@ -75,8 +75,8 @@ fn test_deeply_nested_blocks() {
     let mut lexer = Lexer::new("{ { { { } } } }");
     let tokens = collect_tokens(&mut lexer);
     
-    let open_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('{'))).count();
-    let close_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('}'))).count();
+    let open_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('{'))).count();
+    let close_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('}'))).count();
     
     assert_eq!(open_count, 4);
     assert_eq!(close_count, 4);
@@ -90,7 +90,7 @@ fn test_block_with_multiple_statements() {
     assert!(matches!(tokens[0], Token::Symbol('{')));
     
     // Count semicolons (should be 3)
-    let semicolon_count = tokens.iter().filter(|t| matches!(t, Token::Symbol(';'))).count();
+    let semicolon_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol(';'))).count();
     assert_eq!(semicolon_count, 3);
     
     assert!(matches!(tokens[tokens.len() - 2], Token::Symbol('}')));
@@ -107,7 +107,7 @@ fn test_block_with_function() {
     assert!(matches!(tokens[3], Token::Symbol(')')));
     assert!(matches!(tokens[4], Token::Symbol('{')));
     // ... function body ...
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('}'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('}'))));
 }
 
 #[test]
@@ -117,8 +117,8 @@ fn test_block_with_if_statement() {
     
     assert!(matches!(tokens[0], Token::Keyword(_))); // if
     // ... condition ...
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('{'))));
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('}'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('{'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('}'))));
 }
 
 #[test]
@@ -129,8 +129,8 @@ fn test_block_with_class() {
     assert!(matches!(tokens[0], Token::Keyword(_))); // class
     
     // Should have 2 opening and 2 closing braces (class and method)
-    let open_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('{'))).count();
-    let close_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('}'))).count();
+    let open_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('{'))).count();
+    let close_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('}'))).count();
     
     assert_eq!(open_count, 2);
     assert_eq!(close_count, 2);
@@ -181,8 +181,8 @@ fn test_unmatched_braces_detection() {
     let mut lexer = Lexer::new("{ { }");
     let tokens = collect_tokens(&mut lexer);
     
-    let open_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('{'))).count();
-    let close_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('}'))).count();
+    let open_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('{'))).count();
+    let close_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('}'))).count();
     
     assert_eq!(open_count, 2);
     assert_eq!(close_count, 1);
@@ -197,7 +197,7 @@ fn test_braces_with_strings() {
     assert!(matches!(tokens[0], Token::Symbol('{')));
     
     // String should contain braces as content, not tokens
-    let string_tokens: Vec<_> = tokens.iter().filter(|t| matches!(t, Token::String(_))).collect();
+    let string_tokens: Vec<_> = tokens.iter().filter(|t| matches!(*t, Token::String(_))).collect();
     assert_eq!(string_tokens.len(), 1);
     
     if let Token::String(s) = &string_tokens[0] {
@@ -214,33 +214,33 @@ fn test_exact_syntax_md_examples() {
     // Function example
     let mut lexer = Lexer::new("function saudacao(nome) { return \"Olá, \" + nome + \"!\"; }");
     let tokens = collect_tokens(&mut lexer);
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('{'))));
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('}'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('{'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('}'))));
     
     // Class example
     let mut lexer = Lexer::new("class Pessoa { function init(nome) { } }");
     let tokens = collect_tokens(&mut lexer);
-    let open_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('{'))).count();
-    let close_count = tokens.iter().filter(|t| matches!(t, Token::Symbol('}'))).count();
+    let open_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('{'))).count();
+    let close_count = tokens.iter().filter(|t| matches!(*t, Token::Symbol('}'))).count();
     assert_eq!(open_count, 2);
     assert_eq!(close_count, 2);
     
     // If example
     let mut lexer = Lexer::new("if idade >= 18 { print(\"Maior de idade\"); }");
     let tokens = collect_tokens(&mut lexer);
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('{'))));
-    assert!(tokens.iter().any(|t| matches!(t, Token::Symbol('}'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('{'))));
+    assert!(tokens.iter().any(|t| matches!(*t, Token::Symbol('}'))));
 }
 
 fn collect_tokens(lexer: &mut Lexer) -> Vec<Token> {
     let mut tokens = Vec::new();
     loop {
         let token = lexer.next_token().unwrap();
-        if matches!(token, Token::Eof) {
-            tokens.push(token);
+        if matches!(token.token, Token::Eof) {
+            tokens.push(token.token);
             break;
         }
-        tokens.push(token);
+        tokens.push(token.token);
     }
     tokens
 }

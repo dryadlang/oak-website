@@ -8,10 +8,10 @@ mod exception_lexer_tests {
         let mut lexer = Lexer::new(input);
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Keyword("try".to_string()));
+        assert_eq!(token.token, Token::Keyword("try".to_string()));
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Eof);
+        assert_eq!(token.token, Token::Eof);
     }
 
     #[test]
@@ -20,10 +20,10 @@ mod exception_lexer_tests {
         let mut lexer = Lexer::new(input);
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Keyword("catch".to_string()));
+        assert_eq!(token.token, Token::Keyword("catch".to_string()));
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Eof);
+        assert_eq!(token.token, Token::Eof);
     }
 
     #[test]
@@ -32,10 +32,10 @@ mod exception_lexer_tests {
         let mut lexer = Lexer::new(input);
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Keyword("finally".to_string()));
+        assert_eq!(token.token, Token::Keyword("finally".to_string()));
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Eof);
+        assert_eq!(token.token, Token::Eof);
     }
 
     #[test]
@@ -44,10 +44,10 @@ mod exception_lexer_tests {
         let mut lexer = Lexer::new(input);
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Keyword("throw".to_string()));
+        assert_eq!(token.token, Token::Keyword("throw".to_string()));
         
         let token = lexer.next_token().unwrap();
-        assert_eq!(token, Token::Eof);
+        assert_eq!(token.token, Token::Eof);
     }
 
     #[test]
@@ -59,7 +59,7 @@ mod exception_lexer_tests {
             let token = lexer.next_token().unwrap();
             
             // Deve ser reconhecido como keyword, não como identifier
-            match token {
+            match token.token {
                 Token::Keyword(k) => assert_eq!(k, *keyword),
                 Token::Identifier(_) => panic!("'{}' foi reconhecido como identifier em vez de keyword", keyword),
                 _ => panic!("'{}' resultou em token inesperado: {:?}", keyword, token),
@@ -76,7 +76,7 @@ mod exception_lexer_tests {
             let token = lexer.next_token().unwrap();
             
             // Deve ser reconhecido como identifier, não como keyword
-            match token {
+            match token.token {
                 Token::Identifier(id) => assert_eq!(id, *word),
                 Token::Keyword(_) => panic!("'{}' foi incorretamente reconhecido como keyword", word),
                 _ => panic!("'{}' resultou em token inesperado: {:?}", word, token),
@@ -93,7 +93,7 @@ mod exception_lexer_tests {
             let token = lexer.next_token().unwrap();
             
             // Deve ser reconhecido como identifier
-            match token {
+            match token.token {
                 Token::Identifier(id) => assert_eq!(id, *word),
                 Token::Keyword(_) => panic!("'{}' foi incorretamente reconhecido como keyword", word),
                 _ => panic!("'{}' resultou em token inesperado: {:?}", word, token),
@@ -106,16 +106,16 @@ mod exception_lexer_tests {
         let input = "try { } catch (e) { }";
         let mut lexer = Lexer::new(input);
         
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("try".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('{'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('}'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("catch".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('('));
-        assert_eq!(lexer.next_token().unwrap(), Token::Identifier("e".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol(')'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('{'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('}'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Eof);
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("try".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('{'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('}'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("catch".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('('));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Identifier("e".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol(')'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('{'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('}'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Eof);
     }
 
     #[test]
@@ -123,19 +123,19 @@ mod exception_lexer_tests {
         let input = "try { } catch (e) { } finally { }";
         let mut lexer = Lexer::new(input);
         
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("try".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('{'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('}'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("catch".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('('));
-        assert_eq!(lexer.next_token().unwrap(), Token::Identifier("e".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol(')'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('{'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('}'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("finally".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('{'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol('}'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Eof);
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("try".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('{'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('}'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("catch".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('('));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Identifier("e".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol(')'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('{'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('}'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("finally".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('{'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol('}'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Eof);
     }
 
     #[test]
@@ -143,9 +143,9 @@ mod exception_lexer_tests {
         let input = "throw error;";
         let mut lexer = Lexer::new(input);
         
-        assert_eq!(lexer.next_token().unwrap(), Token::Keyword("throw".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Identifier("error".to_string()));
-        assert_eq!(lexer.next_token().unwrap(), Token::Symbol(';'));
-        assert_eq!(lexer.next_token().unwrap(), Token::Eof);
+        assert_eq!(lexer.next_token().unwrap().token, Token::Keyword("throw".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Identifier("error".to_string()));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Symbol(';'));
+        assert_eq!(lexer.next_token().unwrap().token, Token::Eof);
     }
 }

@@ -3,7 +3,7 @@ use crate::errors::RuntimeError;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use lazy_static::lazy_static;
-use std::net::{UdpSocket, SocketAddr, ToSocketAddrs};
+use std::net::{UdpSocket, ToSocketAddrs};
 use std::time::Duration;
 use std::thread;
 use std::sync::mpsc;

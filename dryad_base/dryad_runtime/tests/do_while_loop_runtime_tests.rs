@@ -1,15 +1,16 @@
 use dryad_runtime::Interpreter;
 use dryad_parser::Parser;
-use dryad_lexer::{Lexer, Token};
+use dryad_lexer::{Lexer, token::Token};
 
 fn execute_code(input: &str) -> dryad_runtime::Value {
     let mut lexer = Lexer::new(input);
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
+        let token = lexer.next_token().unwrap();
+        match token.token {
             Token::Eof => break,
-            token => tokens.push(token),
+            _ => tokens.push(token),
         }
     }
     
@@ -25,9 +26,10 @@ fn execute_code_with_interpreter(input: &str) -> Interpreter {
     let mut tokens = Vec::new();
     
     loop {
-        match lexer.next_token().unwrap() {
+        let token = lexer.next_token().unwrap();
+        match token.token {
             Token::Eof => break,
-            token => tokens.push(token),
+            _ => tokens.push(token),
         }
     }
     
@@ -47,7 +49,7 @@ fn test_simple_do_while_execution() {
     do {
         sum = sum + i;
         i = i + 1;
-    } while i < 3;
+    } while (i < 3);
     sum
     "#;
     
@@ -64,7 +66,7 @@ fn test_do_while_executes_at_least_once() {
     let count = 0;
     do {
         count = count + 1;
-    } while false;
+    } while (false);
     count
     "#;
     
@@ -80,7 +82,7 @@ fn test_do_while_with_multiple_iterations() {
     do {
         result = result * 2;
         counter = counter + 1;
-    } while counter <= 4;
+    } while (counter <= 4);
     result
     "#;
     
@@ -102,7 +104,7 @@ fn test_do_while_with_complex_condition() {
         x = x - 1;
         y = y + 1;
         iterations = iterations + 1;
-    } while x > y && iterations < 10;
+    } while (x > y && iterations < 10);
     iterations
     "#;
     
@@ -124,8 +126,8 @@ fn test_nested_do_while_loops() {
         do {
             inner_count = inner_count + 1;
             total = total + 1;
-        } while inner_count < 2;
-    } while outer_count < 3;
+        } while (inner_count < 2);
+    } while (outer_count < 3);
     total
     "#;
     
@@ -145,7 +147,7 @@ fn test_do_while_with_break() {
         if i == 3 {
             break;
         }
-    } while i < 10;
+    } while (i < 10);
     sum
     "#;
     
@@ -167,7 +169,7 @@ fn test_do_while_with_continue() {
             continue;
         }
         sum = sum + i;
-    } while i < 4;
+    } while (i < 4);
     sum
     "#;
     
@@ -185,7 +187,7 @@ fn test_do_while_boolean_literal_condition() {
     let count = 0;
     do {
         count = count + 1;
-    } while true && count < 3;
+    } while (true && count < 3);
     count
     "#;
     
@@ -203,7 +205,7 @@ fn test_do_while_variable_condition() {
         if count >= 3 {
             running = false;
         }
-    } while running;
+    } while (running);
     count
     "#;
     
@@ -220,7 +222,7 @@ fn test_do_while_scope_variables() {
         let inner_var = outer_var * 2;
         total = total + inner_var;
         outer_var = outer_var - 1;
-    } while outer_var > 8;
+    } while (outer_var > 8);
     total
     "#;
     
@@ -243,7 +245,7 @@ fn test_do_while_with_if_else_inside() {
             odd_count = odd_count + 1;
         }
         i = i + 1;
-    } while i <= 5;
+    } while (i <= 5);
     even_count + odd_count
     "#;
     
@@ -261,7 +263,7 @@ fn test_exact_syntax_md_example() {
     do {
         sum = sum + i;
         i = i + 1;
-    } while i < 5;
+    } while (i < 5);
     sum
     "#;
     
@@ -279,7 +281,7 @@ fn test_do_while_empty_body() {
     let input = r#"
     let counter = 0;
     do {
-    } while counter < 0;
+    } while (counter < 0);
     counter
     "#;
     
@@ -294,7 +296,7 @@ fn test_do_while_single_statement() {
     let value = 5;
     do {
         value = value * 2;
-    } while value < 50;
+    } while (value < 50);
     value
     "#;
     
@@ -314,7 +316,7 @@ fn test_verify_variables_with_interpreter() {
     do {
         x = x - 1;
         y = y + 1;
-    } while x > y;
+    } while (x > y);
     x
     "#;
     
@@ -330,3 +332,5 @@ fn test_verify_variables_with_interpreter() {
     assert_eq!(x_value, dryad_runtime::Value::Number(7.0));
     assert_eq!(y_value, dryad_runtime::Value::Number(8.0));
 }
+
+

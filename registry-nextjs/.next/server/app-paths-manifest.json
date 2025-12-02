@@ -1,0 +1,14 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/auth/login/route": "app/api/auth/login/route.js",
+  "/api/auth/me/route": "app/api/auth/me/route.js",
+  "/api/auth/signup/route": "app/api/auth/signup/route.js",
+  "/api/init/route": "app/api/init/route.js",
+  "/api/install/[name]/route": "app/api/install/[name]/route.js",
+  "/api/packages/[name]/route": "app/api/packages/[name]/route.js",
+  "/api/packages/publish/route": "app/api/packages/publish/route.js",
+  "/api/packages/route": "app/api/packages/route.js",
+  "/api/test/route": "app/api/test/route.js",
+  "/page": "app/page.js"
+}

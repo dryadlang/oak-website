@@ -6,7 +6,6 @@ use rand::{RngCore, SeedableRng, Rng};
 use rand_chacha::ChaCha20Rng;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
 use std::path::Path;
 use notify::{Watcher, RecursiveMode, recommended_watcher};
 use std::sync::mpsc;

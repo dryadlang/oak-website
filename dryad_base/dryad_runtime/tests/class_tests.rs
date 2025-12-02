@@ -1,6 +1,6 @@
 // crates/dryad_runtime/tests/class_tests.rs
 
-use dryad_runtime::interpreter::{Interpreter, Value};
+use dryad_runtime::interpreter::Interpreter;
 use dryad_parser::Parser;
 use dryad_lexer::{Lexer, Token};
 
@@ -10,7 +10,7 @@ fn execute_dryad_code(input: &str) -> Result<String, String> {
     
     loop {
         match lexer.next_token() {
-            Ok(Token::Eof) => break,
+            Ok(token_with_location) if token_with_location.token == Token::Eof => break,
             Ok(token) => tokens.push(token),
             Err(e) => return Err(format!("Lexer error: {:?}", e)),
         }
