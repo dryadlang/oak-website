@@ -1841,22 +1841,109 @@ async fn install_from_registry(package_name: &str, version: &str) -> Result<(), 
 fn extract_package(package_name: &str, data: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
     use flate2::read::GzDecoder;
     use tar::Archive;
-    use std::io::Cursor;
-    
+    use std::io::{Cursor, Read};
+    use zip::read::ZipArchive;
+    use std::path::Component;
+
     let target_dir = format!("oak_modules/{}", package_name);
-    
+
     // Remover diretório existente se houver
     if Path::new(&target_dir).exists() {
         fs::remove_dir_all(&target_dir)?;
     }
-    
-    // Extrair arquivo tar.gz
-    let cursor = Cursor::new(data);
-    let decoder = GzDecoder::new(cursor);
-    let mut archive = Archive::new(decoder);
-    
-    archive.unpack(&target_dir)?;
-    
+
+    // Detect format by signature (zip: PK, gzip: 0x1F 0x8B)
+    let is_zip = data.len() >= 2 && data[0] == 0x50 && data[1] == 0x4B;
+    let is_gz = data.len() >= 2 && data[0] == 0x1F && data[1] == 0x8B;
+
+    if is_zip {
+        // Handle zip archive
+        let cursor = Cursor::new(data);
+        let mut zip = ZipArchive::new(cursor)?;
+
+        for i in 0..zip.len() {
+            let mut file = zip.by_index(i)?;
+            // Get the path (Unix-style)
+            let file_path = Path::new(file.name());
+
+            // Skip empty entries
+            if file_path.as_os_str().is_empty() {
+                continue;
+            }
+
+            // Strip top-level directory if present
+            let mut comps = file_path.components();
+            // If path only has one component, stripping would remove the file, so keep it
+            let stripped = if file_path.components().count() > 1 {
+                comps.next(); // drop first
+                let mut p = std::path::PathBuf::new();
+                for c in comps {
+                    // convert Component to OsStr
+                    p.push(c.as_os_str());
+                }
+                p
+            } else {
+                file_path.to_path_buf()
+            };
+
+            let dest_path = Path::new(&target_dir).join(&stripped);
+
+            if file.name().ends_with('/') {
+                fs::create_dir_all(&dest_path)?;
+            } else {
+                if let Some(parent) = dest_path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut outfile = fs::File::create(&dest_path)?;
+                std::io::copy(&mut file, &mut outfile)?;
+            }
+        }
+    } else if is_gz {
+        // Handle tar.gz archive
+        let cursor = Cursor::new(data);
+        let decoder = GzDecoder::new(cursor);
+        let mut archive = Archive::new(decoder);
+
+        for entry in archive.entries()? {
+            let mut entry = entry?;
+            let entry_path = entry.path()?;
+            // Skip empty entries
+            if entry_path.as_os_str().is_empty() {
+                continue;
+            }
+
+            // Strip top-level directory if present
+            let mut comps = entry_path.components();
+            let stripped = if entry_path.components().count() > 1 {
+                comps.next(); // drop first
+                let mut p = std::path::PathBuf::new();
+                for c in comps {
+                    p.push(c.as_os_str());
+                }
+                p
+            } else {
+                entry_path.to_path_buf()
+            };
+
+            let dest_path = Path::new(&target_dir).join(&stripped);
+
+            if entry.header().entry_type().is_dir() {
+                fs::create_dir_all(&dest_path)?;
+            } else {
+                if let Some(parent) = dest_path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                entry.unpack(&dest_path)?;
+            }
+        }
+    } else {
+        // Default: try tar.gz unpack (backwards compat)
+        let cursor = Cursor::new(data);
+        let decoder = GzDecoder::new(cursor);
+        let mut archive = Archive::new(decoder);
+        archive.unpack(&target_dir)?;
+    }
+
     println!("📁 Pacote extraído para {}", target_dir);
     Ok(())
 }
