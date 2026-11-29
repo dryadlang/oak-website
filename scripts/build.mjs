@@ -45,7 +45,10 @@ async function readPackages(file) {
  */
 export async function build({ docsDir, outDir, base = '/', siteUrl = '', packagesFile = path.join(ROOT, 'data/packages.json') }) {
   if (!base.startsWith('/') || !base.endsWith('/')) throw new Error(`base must start and end with "/": ${base}`);
-  const files = await markdownFiles(docsDir);
+  const files = await markdownFiles(docsDir).catch((error) => {
+    if (error.code === 'ENOENT') throw new Error(`${docsDir} does not exist: run "pnpm sync" first to copy the documentation from the Oak repository`);
+    throw error;
+  });
   const slugs = new Map(files.map((file) => [slugOf(file), file]));
   const unlisted = [...slugs.keys()].filter((slug) => !ORDER.includes(slug));
   const missing = ORDER.filter((slug) => !slugs.has(slug));

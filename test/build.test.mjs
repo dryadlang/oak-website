@@ -123,3 +123,8 @@ test('an unreadable packages file is an error, a missing one is not', async () =
   await writeFile(packagesFile, '{}');
   await build({ docsDir, outDir: path.join(dir, 'd'), packagesFile });
 });
+
+test('a missing documentation directory says how to get it', async () => {
+  const outDir = path.join(await tempDir(), 'd');
+  await assert.rejects(build({ docsDir: path.join(await tempDir(), 'absent'), outDir }), /run "pnpm sync" first/);
+});
