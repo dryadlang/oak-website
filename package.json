@@ -14,7 +14,7 @@
     "index": "node scripts/build-index.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
-    "test": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-exclude='test/**' --test-coverage-exclude='scripts/dev.mjs' test/"
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-exclude='test/**' --test-coverage-exclude='scripts/dev.mjs' 'test/**/*.test.mjs'"
   },
   "dependencies": {
     "marked": "^18.3.0",
