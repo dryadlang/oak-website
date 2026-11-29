@@ -1,0 +1,56 @@
+# oak-website
+
+The website of [Oak](https://github.com/dryadlang/oak), the Dryad package
+manager: its documentation and a package index.
+
+It is a small static site generator, not a framework: Markdown in, HTML out,
+`marked` and `smol-toml` as the only dependencies, no client-side framework.
+
+## How it fits together
+
+| Part | Where | What |
+|------|-------|------|
+| Documentation | `docs/` of the Oak repository | Written next to the code it describes. `pnpm sync` copies it to `content/docs/` (git-ignored); the navigation is `scripts/lib/nav.mjs`. A link to a missing document fails the build |
+| Package index | `index/sources.json` | A list of git repositories. `pnpm index` reads each one's newest `vX.Y.Z` tag and its `oak.toml` into `data/packages.json` (git-ignored). A repository that cannot be read is reported and left out |
+| Pages | `scripts/lib/pages.mjs`, `src/` | The templates, the stylesheet and a little JavaScript (theme, copy buttons, search, package filter) |
+
+## Working on it
+
+```sh
+pnpm install
+pnpm sync          # docs from github.com/dryadlang/oak (OAK_REF=branch, or OAK_DOCS_DIR=/path/to/oak/docs)
+pnpm index         # optional; without it the packages page says nothing is listed
+pnpm dev           # builds and serves http://127.0.0.1:4321, rebuilding on changes
+pnpm build         # writes dist/
+pnpm test          # needs Node 22+; fails below 80% line coverage
+```
+
+`SITE_BASE` (default `/`) and `SITE_URL` (for the sitemap) configure `pnpm
+build`. A site served from `https://user.github.io/oak-website/` uses
+`SITE_BASE=/oak-website/`.
+
+## Listing a package
+
+Add the repository's https URL to `index/sources.json` in a pull request. The
+repository needs an `oak.toml` and a tag `vX.Y.Z` whose version matches the
+manifest. The index only records what is in the repository: there are no
+accounts and nothing is uploaded. Oak itself never needs the index, since
+`oak add github:owner/repo` works with any repository.
+
+Repository URLs are checked before git sees them (https only, no credentials,
+nothing that could be read as an option), and git runs with its transports
+restricted to https.
+
+## Deployment
+
+`.github/workflows/pages.yml` builds and publishes the site with GitHub Pages
+on every push to `main`, and once a day so the index follows the repositories.
+Pages must be enabled for the repository with the source set to
+"GitHub Actions".
+
+## History
+
+This repository used to hold an earlier prototype (a Next.js registry with a
+Gogs integration and a Rust toolchain). It was removed to start from the
+current design; it remains in the git history before the commit that
+introduced this site.
