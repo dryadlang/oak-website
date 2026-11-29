@@ -126,25 +126,24 @@ export async function readRepository(url, { run = gitRunner(), schemes = ['https
 }
 
 /**
- * Builds the index from a list of repositories. One that cannot be read is
- * reported and left out, so a single broken repository does not empty the site.
+ * Builds the index from registry entries (`{ name, repository }`). An entry
+ * whose repository cannot be read, or calls the package by another name, is
+ * reported and left out, so a single broken one does not empty the site.
  *
  * @returns {Promise<{packages: object[], errors: string[]}>}
  */
-export async function buildIndex(repositories, options = {}) {
+export async function buildIndex(entries, options = {}) {
   const packages = [];
   const errors = [];
-  const names = new Map();
-  for (const url of repositories) {
+  for (const { name, repository } of entries) {
     try {
-      const record = await readRepository(url, options);
-      if (names.has(record.name)) {
-        throw new IndexError(`${url}: the name ${record.name} is already taken by ${names.get(record.name)}`);
+      const record = await readRepository(repository, options);
+      if (record.name !== name) {
+        throw new IndexError(`${repository}: listed as ${name}, but its oak.toml calls it ${record.name}`);
       }
-      names.set(record.name, url);
       packages.push(record);
     } catch (error) {
-      errors.push(error instanceof IndexError ? error.message : `${url}: ${error.message}`);
+      errors.push(error instanceof IndexError ? error.message : `${repository}: ${error.message}`);
     }
   }
   packages.sort((a, b) => a.name.localeCompare(b.name));

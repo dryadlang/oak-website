@@ -98,7 +98,7 @@ test('the packages page lists packages, escapes them and has a filter', async ()
   await build({ docsDir, outDir, packagesFile });
   const page = await read(outDir, 'packages/index.html');
   assert.match(page, /data-package="@acme\/math"/);
-  assert.match(page, /oak add github:acme\/math/);
+  assert.match(page, /oak add @acme\/math/);
   assert.match(page, /Numbers &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.ok(!page.includes('<script>alert'));
   assert.match(page, /No description\./);
@@ -110,7 +110,7 @@ test('without packages the page explains how to be listed', async () => {
   const { outDir } = await built();
   const page = await read(outDir, 'packages/index.html');
   assert.match(page, /No packages are listed yet/);
-  assert.match(page, /index\/sources\.json/);
+  assert.match(page, /dryadlang\/registry/);
   assert.ok(!page.includes('data-package-filter'));
 });
 
