@@ -43,6 +43,16 @@ restricted to https.
 
 ## Deployment
 
+### Vercel
+
+`vercel.json` sets the build to `pnpm sync && pnpm index && pnpm build` with
+`dist` as the output. The documentation is not in this repository, so a build
+that skips `pnpm sync` fails with a message saying so. To follow changes in the
+Oak repository, trigger a deployment (a deploy hook, called by a scheduled job)
+when its documentation changes.
+
+### GitHub Pages
+
 `.github/workflows/pages.yml` builds and publishes the site with GitHub Pages
 on every push to `main`, and once a day so the index follows the repositories.
 Pages must be enabled for the repository with the source set to
