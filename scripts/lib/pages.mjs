@@ -41,7 +41,7 @@ ${cards}
 <ol class="steps">
 <li>Install Oak: <code>cargo install --git ${REPO_URL} oak</code></li>
 <li>In your project: <code>oak init</code></li>
-<li>Add a library: <code>oak add github:owner/repo</code></li>
+<li>Add a library: <code>oak add @acme/math</code> by name, or <code>oak add github:owner/repo</code></li>
 <li>Import it from Dryad: <code>import { Name } from "@owner/repo";</code></li>
 <li>In CI: <code>oak install --locked</code></li>
 </ol>
@@ -108,17 +108,17 @@ export function packagesPage({ base, packages }) {
       (p) => html`<div class="card package" data-package="${p.name}" data-description="${p.description ?? ''}">
 <h3>${p.name} <small>${p.version}</small></h3>
 <p>${p.description ?? 'No description.'}</p>
-<div class="code"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code>oak add ${p.add}</code></pre></div>
+<div class="code"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code>oak add ${p.name}</code></pre></div>
 <div class="meta">${p.license ? html`<span>${p.license}</span>` : ''}<a href="${p.url}">Repository</a></div>
 </div>`,
     )
     .join('\n');
   const content =
     packages.length === 0
-      ? html`<div class="empty"><p><strong>No packages are listed yet.</strong></p><p>The index is built from git repositories listed in <a href="https://github.com/dryadlang/oak-website/blob/main/index/sources.json">index/sources.json</a>. A package needs an <code>oak.toml</code> and a version tag such as <code>v1.0.0</code>. Open a pull request to add yours.</p><p>You do not need to be listed to use a package: <code>oak add github:owner/repo</code> works with any repository.</p></div>`
+      ? html`<div class="empty"><p><strong>No packages are listed yet.</strong></p><p>Packages are listed in the <a href="https://github.com/dryadlang/registry">registry</a>: one small file per package, added with a pull request. A package needs an <code>oak.toml</code> and a version tag such as <code>v1.0.0</code>.</p><p>You do not need to be listed to use a package: <code>oak add github:owner/repo</code> works with any repository.</p></div>`
       : `<div class="filter"><input type="search" placeholder="Filter packages" aria-label="Filter packages" data-package-filter></div><div class="grid">${cards}</div><p data-package-none hidden>No package matches.</p>`;
   const body = `<section class="packages"><h1>Packages</h1>
-<p>Libraries listed in the index. Oak installs from git, so any repository with an <code>oak.toml</code> works whether it is listed here or not.</p>
+<p>Libraries listed in the <a href="https://github.com/dryadlang/registry">registry</a>, which <code>oak add NAME</code> also uses. Oak installs from git, so any repository with an <code>oak.toml</code> works whether it is listed here or not.</p>
 ${content}
 </section>`;
   return layout({

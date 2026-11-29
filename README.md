@@ -11,7 +11,7 @@ It is a small static site generator, not a framework: Markdown in, HTML out,
 | Part | Where | What |
 |------|-------|------|
 | Documentation | `docs/` of the Oak repository | Written next to the code it describes. `pnpm sync` copies it to `content/docs/` (git-ignored); the navigation is `scripts/lib/nav.mjs`. A link to a missing document fails the build |
-| Package index | `index/sources.json` | A list of git repositories. `pnpm index` reads each one's newest `vX.Y.Z` tag and its `oak.toml` into `data/packages.json` (git-ignored). A repository that cannot be read is reported and left out |
+| Package index | the [registry](https://github.com/dryadlang/registry) | `pnpm index` reads the registry, then each listed package's newest `vX.Y.Z` tag and its `oak.toml`, into `data/packages.json` (git-ignored). An entry that cannot be read, or whose `oak.toml` has another name, is reported and left out |
 | Pages | `scripts/lib/pages.mjs`, `src/` | The templates, the stylesheet and a little JavaScript (theme, copy buttons, search, package filter) |
 
 ## Working on it
@@ -31,10 +31,13 @@ build`. A site served from `https://user.github.io/oak-website/` uses
 
 ## Listing a package
 
-Add the repository's https URL to `index/sources.json` in a pull request. The
-repository needs an `oak.toml` and a tag `vX.Y.Z` whose version matches the
-manifest. The index only records what is in the repository: there are no
-accounts and nothing is uploaded. Oak itself never needs the index, since
+Packages are listed in the [registry](https://github.com/dryadlang/registry),
+not here: see its README. The site only records what the registry and each
+repository say; there are no accounts and nothing is uploaded. The registry
+is `--registry` (a URL or a directory), else `REGISTRY_URL`, else
+`https://github.com/dryadlang/registry`, so the index can be built from another
+registry in the same format (`docs/spec/registry.md` in the Oak repository)
+without changing the site. Oak itself never needs the index, since
 `oak add github:owner/repo` works with any repository.
 
 Repository URLs are checked before git sees them (https only, no credentials,
